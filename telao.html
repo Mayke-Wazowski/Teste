@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Telão Eletrônico do Bingo</title>
+
+  <!-- Firebase SDK v10 compat -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+
+  <style>
+    :root {
+      --bg-void: #03050b;
+      --panel-bg: #080d1a;
+      --panel-border: #1e2d4a;
+      --text: #f8fafc;
+
+      --cor-B: #2563eb;
+      --neon-B: #3b82f6;
+      --cor-I: #dc2626;
+      --neon-I: #ef4444;
+      --cor-N: #16a34a;
+      --neon-N: #22c55e;
+      --cor-G: #d97706;
+      --neon-G: #f59e0b;
+      --cor-O: #9333ea;
+      --neon-O: #a855f7;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      color: var(--text);
+      font-family: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background-color: var(--bg-void);
+      background-image:
+        radial-gradient(circle at 22% 48%, rgba(30, 58, 138, 0.24) 0%, transparent 50%),
+        radial-gradient(circle at 80% 15%, rgba(88, 28, 135, 0.14) 0%, transparent 45%),
+        radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 26px 26px;
+      overflow: hidden;
+    }
+
+    /* Barra superior ultra discreta */
+    .topbar-flutuante {
+      position: fixed;
+      top: 10px;
+      right: 14px;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-topo {
+      background: rgba(11, 17, 32, 0.78);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      opacity: 0.58;
+      transition: opacity 0.2s, background 0.2s, color 0.2s, border-color 0.2s;
+      font-family: inherit;
+    }
+
+    .btn-topo:hover,
+    .btn-topo:focus-visible {
+      opacity: 1;
+      background: rgba(23, 37, 64, 0.96);
+      color: #ffffff;
+      border-color: #60a5fa;
+      outline: none;
+    }
+
+    .btn-topo.mutado {
+      opacity: 0.88;
+      border-color: rgba(248, 113, 113, 0.55);
+      color: #fca5a5;
+    }
+
+    .btn-topo.pendente-audio {
+      opacity: 0.95;
+      border-color: rgba(251, 191, 36, 0.75);
+      color: #fde68a;
+      animation: pulseHint 2s ease-in-out infinite;
+    }
+
+    @keyframes pulseHint {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.35); }
+      50% { box-shadow: 0 0 14px 2px rgba(251, 191, 36, 0.5); }
+    }
+
+    .status-discreto {
+      position: fixed;
+      top: 13px;
+      left: 16px;
+      z-index: 50;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: rgba(203, 213, 225, 0.58);
+      user-select: none;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+
+    .status-discreto.online .status-dot {
+      background: #4ade80;
+      box-shadow: 0 0 10px #22c55e;
+    }
+    .status-discreto.local .status-dot {
+      background: #fbbf24;
+      box-shadow: 0 0 8px #f59e0b;
+    }
+    .status-discreto.erro .status-dot {
+      background: #f87171;
+      box-shadow: 0 0 8px #ef4444;
+    }
+
+    /* Layout Principal: Esquerda (Bola Gigante) | Direita (Grade B I N G O) */
+    .layout {
+      width: 100%;
+      height: 100vh;
+      padding: clamp(38px, 5.2vh, 54px) clamp(14px, 2vw, 30px) clamp(14px, 2.2vh, 26px);
+      display: grid;
+      grid-template-columns: minmax(300px, 41%) minmax(0, 59%);
+      gap: clamp(14px, 2.2vw, 30px);
+      align-items: stretch;
+    }
+
+    /* ===== COLUNA ESQUERDA: CÍRCULO COLORIDO GIGANTE ===== */
+    .painel-bola {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(180deg, rgba(11, 18, 34, 0.9) 0%, rgba(6, 10, 20, 0.95) 100%);
+      border: 1px solid var(--panel-border);
+      border-radius: 24px;
+      padding: clamp(14px, 2.4vh, 28px) clamp(12px, 1.8vw, 24px);
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      min-height: 0;
+    }
+
+    .label-topo-bola {
+      font-size: clamp(0.85rem, 1.8vh, 1.25rem);
+      font-weight: 800;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: #94a3b8;
+      text-align: center;
+    }
+
+    .palco-circulo {
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 0;
+      position: relative;
+      padding: 8px;
+    }
+
+    /* Halo LED estilo roleta eletrônica */
+    .halo-roleta {
+      --cor-principal: #334155;
+      --cor-clara: #475569;
+      --cor-escura: #0f172a;
+      position: relative;
+      width: min(100%, 56vh, 470px);
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(10px, 1.6vh, 18px);
+    }
+
+    .halo-roleta::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: clamp(3px, 0.55vh, 5px) dashed color-mix(in srgb, var(--cor-clara) 65%, transparent);
+      opacity: 0.72;
+      transition: border-color 0.25s ease;
+    }
+
+    .halo-roleta.girando::before {
+      animation: girarAnel 0.9s linear infinite;
+      border-color: #fef08a;
+      opacity: 1;
+    }
+
+    @keyframes girarAnel {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Círculo colorido gigante */
+    .circulo-gigante {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 30% 25%, var(--cor-clara) 0%, var(--cor-principal) 52%, var(--cor-escura) 100%);
+      border: clamp(5px, 0.9vh, 9px) solid rgba(255, 255, 255, 0.22);
+      box-shadow:
+        0 0 60px color-mix(in srgb, var(--cor-principal) 72%, transparent),
+        0 0 110px color-mix(in srgb, var(--cor-principal) 34%, transparent),
+        inset 0 8px 24px rgba(255, 255, 255, 0.24),
+        inset 0 -16px 32px rgba(0, 0, 0, 0.5);
+      transition: background 0.25s ease, box-shadow 0.25s ease;
+      position: relative;
+      user-select: none;
+    }
+
+    .halo-roleta.letra-B { --cor-principal: #2563eb; --cor-clara: #60a5fa; --cor-escura: #172554; }
+    .halo-roleta.letra-I { --cor-principal: #dc2626; --cor-clara: #f87171; --cor-escura: #450a0a; }
+    .halo-roleta.letra-N { --cor-principal: #16a34a; --cor-clara: #4ade80; --cor-escura: #052e16; }
+    .halo-roleta.letra-G { --cor-principal: #d97706; --cor-clara: #fcd34d; --cor-escura: #451a03; }
+    .halo-roleta.letra-O { --cor-principal: #9333ea; --cor-clara: #c084fc; --cor-escura: #3b0764; }
+
+    .halo-roleta.aguardando {
+      --cor-principal: #1e293b;
+      --cor-clara: #334155;
+      --cor-escura: #070b14;
+    }
+
+    /* Bola branca brilhante central dentro do círculo colorido gigante */
+    .miolo-bola {
+      width: 68%;
+      height: 68%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 26%, #ffffff 0%, #f1f5f9 65%, #cbd5e1 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.55),
+        inset 0 -8px 18px rgba(15, 23, 42, 0.22);
+      text-align: center;
+      padding: 6%;
+    }
+
+    .halo-roleta.aguardando .miolo-bola {
+      background: radial-gradient(circle at 35% 28%, #1e293b 0%, #0b1120 85%);
+      border: 2px solid #334155;
+    }
+
+    .bola-letra {
+      font-size: clamp(2rem, 7.6vh, 4.9rem);
+      font-weight: 900;
+      line-height: 0.95;
+      letter-spacing: 3px;
+      color: var(--cor-principal);
+      text-shadow: 0 2px 0 rgba(255, 255, 255, 0.7);
+    }
+
+    .halo-roleta.aguardando .bola-letra {
+      font-size: clamp(1.2rem, 3.2vh, 2.2rem);
+      color: #64748b;
+      text-shadow: none;
+    }
+
+    .bola-numero {
+      font-size: clamp(4.2rem, 16vh, 10.5rem);
+      font-weight: 900;
+      line-height: 0.9;
+      letter-spacing: -4px;
+      color: #090d16;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2%;
+    }
+
+    .halo-roleta.aguardando .bola-numero {
+      color: #475569;
+    }
+
+    @keyframes chegadaBola {
+      0% { transform: scale(0.76); filter: brightness(1.65); }
+      52% { transform: scale(1.07); filter: brightness(1.22); }
+      100% { transform: scale(1); filter: brightness(1); }
+    }
+
+    .circulo-gigante.animar-chegada {
+      animation: chegadaBola 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Rodapé da coluna esquerda: Contador + Últimas bolas */
+    .rodape-bola {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: clamp(8px, 1.4vh, 14px);
+    }
+
+    .contador-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: #060a13;
+      border: 1px solid #223252;
+      border-radius: 999px;
+      padding: 6px 18px;
+      font-size: clamp(0.88rem, 1.9vh, 1.25rem);
+      font-weight: 800;
+      color: #e2e8f0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .contador-pill .lbl {
+      color: #64748b;
+      font-size: 0.8em;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .ultimas-wrap {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: clamp(6px, 0.9vw, 10px);
+      min-height: clamp(36px, 5vh, 52px);
+    }
+
+    .ultimas-titulo {
+      font-size: clamp(0.72rem, 1.4vh, 0.9rem);
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      font-weight: 800;
+      margin-right: 4px;
+    }
+
+    .mini-bola {
+      min-width: clamp(46px, 4.6vw, 68px);
+      padding: clamp(5px, 0.7vh, 8px) clamp(8px, 0.9vw, 12px);
+      border-radius: 999px;
+      font-weight: 900;
+      font-size: clamp(0.82rem, 1.85vh, 1.25rem);
+      color: #fff;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    /* ===== COLUNA DIREITA: GRADE B I N G O ILUMINADA ===== */
+    .painel-grade {
+      background: linear-gradient(180deg, rgba(10, 16, 30, 0.95) 0%, rgba(5, 8, 17, 0.98) 100%);
+      border: 1px solid var(--panel-border);
+      border-radius: 24px;
+      padding: clamp(10px, 1.6vh, 20px) clamp(12px, 1.6vw, 22px);
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: clamp(6px, 1vw, 14px);
+      min-height: 0;
+    }
+
+    .coluna-bingo {
+      display: grid;
+      grid-template-rows: clamp(40px, 6.8vh, 66px) repeat(15, minmax(0, 1fr));
+      gap: clamp(3px, 0.62vh, 7px);
+      min-height: 0;
+    }
+
+    .hdr-col {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      font-size: clamp(1.3rem, 3.8vh, 2.75rem);
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #ffffff;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+      user-select: none;
+    }
+
+    .hdr-B { background: linear-gradient(180deg, #3b82f6, #1d4ed8); box-shadow: 0 0 20px rgba(59, 130, 246, 0.45); }
+    .hdr-I { background: linear-gradient(180deg, #ef4444, #b91c1c); box-shadow: 0 0 20px rgba(239, 68, 68, 0.45); }
+    .hdr-N { background: linear-gradient(180deg, #22c55e, #15803d); box-shadow: 0 0 20px rgba(34, 197, 94, 0.45); }
+    .hdr-G { background: linear-gradient(180deg, #f59e0b, #b45309); box-shadow: 0 0 20px rgba(245, 158, 11, 0.45); }
+    .hdr-O { background: linear-gradient(180deg, #a855f7, #7e22ce); box-shadow: 0 0 20px rgba(168, 85, 247, 0.45); }
+
+    /* Células LED apagadas (discretas) vs iluminadas */
+    .cel {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9px;
+      background: rgba(17, 25, 43, 0.68);
+      border: 1px solid rgba(51, 65, 85, 0.34);
+      color: rgba(148, 163, 184, 0.24);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(0.95rem, 2.55vh, 2.15rem);
+      user-select: none;
+      transition: background 0.28s ease, color 0.28s ease, box-shadow 0.28s ease, border-color 0.28s ease, transform 0.2s ease;
+    }
+
+    .cel.sorteado {
+      color: #ffffff;
+      font-weight: 900;
+      border-color: rgba(255, 255, 255, 0.32);
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+    }
+
+    .cel.sorteado.col-B {
+      background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+      box-shadow: 0 0 16px rgba(59, 130, 246, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+    .cel.sorteado.col-I {
+      background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+      box-shadow: 0 0 16px rgba(239, 68, 68, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+    .cel.sorteado.col-N {
+      background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+      box-shadow: 0 0 16px rgba(34, 197, 94, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+    .cel.sorteado.col-G {
+      background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+      box-shadow: 0 0 16px rgba(245, 158, 11, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+    .cel.sorteado.col-O {
+      background: linear-gradient(180deg, #a855f7 0%, #7e22ce 100%);
+      box-shadow: 0 0 16px rgba(168, 85, 247, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+
+    @keyframes pulsoLedUltimo {
+      0%, 100% {
+        box-shadow: 0 0 0 3px #fef08a, 0 0 24px #facc15;
+        filter: brightness(1.1);
+      }
+      50% {
+        box-shadow: 0 0 0 4px #ffffff, 0 0 34px #fde047;
+        filter: brightness(1.26);
+      }
+    }
+
+    .cel.ultimo {
+      position: relative;
+      z-index: 4;
+      transform: scale(1.06);
+      border-color: #fef08a;
+      animation: pulsoLedUltimo 1.5s ease-in-out infinite;
+    }
+
+    /* Fallback responsivo para telas muito estreitas */
+    @media (max-width: 780px) {
+      html, body {
+        overflow: auto;
+      }
+      .layout {
+        height: auto;
+        min-height: 100vh;
+        grid-template-columns: 1fr;
+      }
+      .halo-roleta {
+        width: min(76vw, 310px);
+      }
+      .painel-grade {
+        min-height: 520px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="badge-status" class="status-discreto">
+    <span class="status-dot"></span>
+    <span id="status-texto">Conectando...</span>
+  </div>
+
+  <div class="topbar-flutuante">
+    <button id="btn-som" class="btn-topo" type="button" aria-label="Ativar ou mutar som da roleta">
+      <span id="som-icone">🔊</span>
+      <span id="som-texto">Som Ativo</span>
+    </button>
+    <button id="btn-fullscreen" class="btn-topo" type="button" aria-label="Alternar tela cheia">
+      ⛶ Tela Cheia
+    </button>
+  </div>
+
+  <main class="layout">
+    <!-- ESQUERDA: BOLA ATUAL DENTRO DO CÍRCULO COLORIDO GIGANTE -->
+    <section class="painel-bola">
+      <div class="label-topo-bola">Bola Atual</div>
+
+      <div class="palco-circulo">
+        <div id="halo-roleta" class="halo-roleta aguardando">
+          <div id="circulo-gigante" class="circulo-gigante">
+            <div class="miolo-bola">
+              <div id="bola-letra" class="bola-letra">BINGO</div>
+              <div id="bola-numero" class="bola-numero">--</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rodape-bola">
+        <div class="contador-pill">
+          <span class="lbl">Sorteadas</span>
+          <span id="contador-total">0 / 75</span>
+        </div>
+        <div id="ultimas-wrap" class="ultimas-wrap">
+          <span class="ultimas-titulo">Últimas:</span>
+          <span style="color:#475569; font-weight:700;">Aguardando sorteio...</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- DIREITA: GRADE B I N G O ILUMINADA -->
+    <section id="grade-telao" class="painel-grade" aria-label="Grade completa de números B I N G O de 1 a 75"></section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. COLE SUAS CREDENCIAIS DO FIREBASE AQUI (mesmo bloco no controle.html)
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "COLE_SUA_API_KEY_AQUI",
+      authDomain: "SEU_PROJETO.firebaseapp.com",
+      databaseURL: "https://SEU_PROJETO-default-rtdb.firebaseio.com",
+      projectId: "SEU_PROJETO",
+      storageBucket: "SEU_PROJETO.firebasestorage.app",
+      messagingSenderId: "SEU_SENDER_ID",
+      appId: "SEU_APP_ID"
+    };
+    // =========================================================================
+
+    const LETRAS = ['B', 'I', 'N', 'G', 'O'];
+    const CORES = {
+      B: '#2563eb',
+      I: '#dc2626',
+      N: '#16a34a',
+      G: '#d97706',
+      O: '#9333ea'
+    };
+    const STORAGE_KEY = 'bingo_estado_local_v1';
+    const MUTE_KEY = 'bingo_telao_mutado_v1';
+
+    let primeiroCarregamento = true;
+    let ultimoIdExibido = null;
+    let ultimoLocalRaw = null;
+    let spinTimer = null;
+
+    // Áudio (Web Audio API - sem arquivos externos)
+    let audioCtx = null;
+    let mutado = localStorage.getItem(MUTE_KEY) === 'true';
+
+    // Elementos DOM
+    const badgeStatus = document.getElementById('badge-status');
+    const statusTexto = document.getElementById('status-texto');
+    const btnSom = document.getElementById('btn-som');
+    const somIcone = document.getElementById('som-icone');
+    const somTexto = document.getElementById('som-texto');
+    const btnFullscreen = document.getElementById('btn-fullscreen');
+
+    const haloRoleta = document.getElementById('halo-roleta');
+    const circuloGigante = document.getElementById('circulo-gigante');
+    const letraEl = document.getElementById('bola-letra');
+    const numeroEl = document.getElementById('bola-numero');
+    const contadorEl = document.getElementById('contador-total');
+    const ultimasWrap = document.getElementById('ultimas-wrap');
+    const gradeTelao = document.getElementById('grade-telao');
+
+    function getLetra(n) {
+      if (n <= 15) return 'B';
+      if (n <= 30) return 'I';
+      if (n <= 45) return 'N';
+      if (n <= 60) return 'G';
+      return 'O';
+    }
+
+    function formatarNum(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function normalizarHistorico(raw) {
+      if (!raw) return [];
+      const arr = Array.isArray(raw) ? raw : Object.values(raw);
+      const validos = arr.map(Number).filter(n => n >= 1 && n <= 75);
+      return [...new Set(validos)];
+    }
+
+    // ---- Sistema de Som (Roleta realista sintetizada + fanfarra de chegada) ----
+    function inicializarAudioCtx() {
+      if (!audioCtx) {
+        const AudioClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioClass) return null;
+        audioCtx = new AudioClass();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().then(atualizarBotaoSom).catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function atualizarBotaoSom() {
+      const bloqueado = !mutado && (!audioCtx || audioCtx.state === 'suspended');
+      btnSom.classList.toggle('mutado', mutado);
+      btnSom.classList.toggle('pendente-audio', bloqueado);
+
+      if (mutado) {
+        somIcone.textContent = '🔇';
+        somTexto.textContent = 'Mudo';
+      } else if (bloqueado) {
+        somIcone.textContent = '🔊';
+        somTexto.textContent = 'Ativar Som';
+      } else {
+        somIcone.textContent = '🔊';
+        somTexto.textContent = 'Som Ativo';
+      }
+    }
+
+    function tocarTickRoleta(progresso) {
+      if (mutado || !audioCtx || audioCtx.state !== 'running') return;
+
+      const agora = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const filter = audioCtx.createBiquadFilter();
+
+      // Clique mecânico/eletrônico de pino de roleta
+      osc.type = 'triangle';
+      const freq = 480 + (1 - progresso) * 320;
+      osc.frequency.setValueAtTime(freq, agora);
+      osc.frequency.exponentialRampToValueAtTime(140, agora + 0.048);
+
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1200, agora);
+      filter.Q.setValueAtTime(2.0, agora);
+
+      gain.gain.setValueAtTime(0.001, agora);
+      gain.gain.linearRampToValueAtTime(0.32, agora + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.001, agora + 0.056);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(agora);
+      osc.stop(agora + 0.06);
+    }
+
+    function tocarFanfarraBola() {
+      if (mutado || !audioCtx || audioCtx.state !== 'running') return;
+
+      const agora = audioCtx.currentTime;
+      const acorde = [523.25, 659.25, 783.99, 1046.5];
+      acorde.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = idx === 3 ? 'triangle' : 'sine';
+        const t = agora + idx * 0.06;
+        osc.frequency.setValueAtTime(freq, t);
+
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.18, t + 0.018);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.58);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.62);
+      });
+    }
+
+    function alternarMute() {
+      mutado = !mutado;
+      try {
+        localStorage.setItem(MUTE_KEY, String(mutado));
+      } catch (e) {}
+      if (!mutado) {
+        const ctx = inicializarAudioCtx();
+        if (ctx && ctx.state === 'running') {
+          tocarTickRoleta(0.2);
+        }
+      }
+      atualizarBotaoSom();
+    }
+
+    // Destrava Web Audio na primeira interação (clique, toque ou botão OK do controle remoto)
+    function desbloquearAudioNaInteracao() {
+      if (!mutado) {
+        inicializarAudioCtx();
+        atualizarBotaoSom();
+      }
+    }
+
+    // ---- Interface ----
+    function setStatus(classe, texto) {
+      badgeStatus.className = 'status-discreto ' + classe;
+      statusTexto.textContent = texto;
+    }
+
+    function criarGrade() {
+      gradeTelao.innerHTML = '';
+      LETRAS.forEach((letra, idx) => {
+        const col = document.createElement('div');
+        col.className = 'coluna-bingo';
+
+        const hdr = document.createElement('div');
+        hdr.className = 'hdr-col hdr-' + letra;
+        hdr.textContent = letra;
+        col.appendChild(hdr);
+
+        const inicio = idx * 15 + 1;
+        const fim = inicio + 14;
+        for (let n = inicio; n <= fim; n++) {
+          const cel = document.createElement('div');
+          cel.id = 'cel-' + n;
+          cel.className = 'cel col-' + letra;
+          cel.textContent = formatarNum(n);
+          col.appendChild(cel);
+        }
+
+        gradeTelao.appendChild(col);
+      });
+    }
+
+    function atualizarGradeEUltimas(historico, numeroDestaque) {
+      const setHistorico = new Set(historico);
+
+      for (let i = 1; i <= 75; i++) {
+        const cel = document.getElementById('cel-' + i);
+        if (!cel) continue;
+        cel.classList.toggle('sorteado', setHistorico.has(i));
+        cel.classList.toggle('ultimo', numeroDestaque === i);
+      }
+
+      contadorEl.textContent = historico.length + ' / 75';
+
+      ultimasWrap.innerHTML = '';
+      const titulo = document.createElement('span');
+      titulo.className = 'ultimas-titulo';
+      titulo.textContent = 'Últimas:';
+      ultimasWrap.appendChild(titulo);
+
+      if (historico.length === 0) {
+        const vazio = document.createElement('span');
+        vazio.style.color = '#475569';
+        vazio.style.fontWeight = '700';
+        vazio.textContent = 'Aguardando sorteio...';
+        ultimasWrap.appendChild(vazio);
+      } else {
+        // Mostra as últimas 4 anteriores (ou as últimas 5 incluindo a atual se houver poucas)
+        const anteriores = numeroDestaque !== null
+          ? historico.filter(n => n !== numeroDestaque).slice(-4).reverse()
+          : historico.slice(-5).reverse();
+
+        if (anteriores.length === 0) {
+          const primeira = document.createElement('span');
+          primeira.style.color = '#94a3b8';
+          primeira.style.fontWeight = '700';
+          primeira.textContent = 'Primeira bola!';
+          ultimasWrap.appendChild(primeira);
+        } else {
+          anteriores.forEach((n) => {
+            const l = getLetra(n);
+            const chip = document.createElement('span');
+            chip.className = 'mini-bola';
+            chip.style.background = CORES[l];
+            chip.textContent = l + '-' + formatarNum(n);
+            ultimasWrap.appendChild(chip);
+          });
+        }
+      }
+    }
+
+    function mostrarBolaFinal(num, letra, animar) {
+      haloRoleta.className = 'halo-roleta letra-' + letra;
+      letraEl.textContent = letra;
+      numeroEl.textContent = formatarNum(num);
+
+      if (animar) {
+        circuloGigante.classList.remove('animar-chegada');
+        void circuloGigante.offsetWidth;
+        circuloGigante.classList.add('animar-chegada');
+      }
+    }
+
+    function cancelarSpin() {
+      if (spinTimer) {
+        clearTimeout(spinTimer);
+        spinTimer = null;
+      }
+      haloRoleta.classList.remove('girando');
+    }
+
+    function aplicarEstado(dados) {
+      const historico = normalizarHistorico(dados && dados.historico);
+      const atual = dados && dados.atual && dados.atual.numero ? dados.atual : null;
+
+      if (!atual) {
+        cancelarSpin();
+        ultimoIdExibido = null;
+        primeiroCarregamento = false;
+        haloRoleta.className = 'halo-roleta aguardando';
+        letraEl.textContent = 'BINGO';
+        numeroEl.textContent = '--';
+        atualizarGradeEUltimas([], null);
+        return;
+      }
+
+      const numFinal = Number(atual.numero);
+      const letraFinal = atual.letra || getLetra(numFinal);
+      const chaveAtual = numFinal + '-' + (atual.id || '');
+
+      // Se for carregamento inicial (ex.: recarregou a TV Box) ou mesmo número, exibe direto sem roleta
+      if (primeiroCarregamento || chaveAtual === ultimoIdExibido) {
+        primeiroCarregamento = false;
+        ultimoIdExibido = chaveAtual;
+        atualizarGradeEUltimas(historico, numFinal);
+        mostrarBolaFinal(numFinal, letraFinal, false);
+        return;
+      }
+
+      // Novo número enviado pelo controle: gira roleta visual + som!
+      cancelarSpin();
+      ultimoIdExibido = chaveAtual;
+      atualizarGradeEUltimas(historico.filter(n => n !== numFinal), null);
+      haloRoleta.classList.remove('aguardando');
+      haloRoleta.classList.add('girando');
+
+      const delays = [50, 55, 62, 68, 76, 86, 98, 112, 130, 152, 180, 215];
+      let passo = 0;
+
+      const rodarGiro = () => {
+        if (passo < delays.length) {
+          const fakeNum = Math.floor(Math.random() * 75) + 1;
+          const fakeLetra = getLetra(fakeNum);
+          haloRoleta.className = 'halo-roleta girando letra-' + fakeLetra;
+          letraEl.textContent = fakeLetra;
+          numeroEl.textContent = formatarNum(fakeNum);
+          tocarTickRoleta(passo / delays.length);
+          const espera = delays[passo];
+          passo++;
+          spinTimer = setTimeout(rodarGiro, espera);
+        } else {
+          spinTimer = null;
+          mostrarBolaFinal(numFinal, letraFinal, true);
+          atualizarGradeEUltimas(historico, numFinal);
+          tocarFanfarraBola();
+        }
+      };
+
+      rodarGiro();
+    }
+
+    function inicializarConexao() {
+      const configPreenchida =
+        firebaseConfig &&
+        typeof firebaseConfig.apiKey === 'string' &&
+        firebaseConfig.apiKey.trim() !== '' &&
+        !firebaseConfig.apiKey.includes('COLE_SUA_API_KEY_AQUI') &&
+        firebaseConfig.databaseURL &&
+        !firebaseConfig.databaseURL.includes('SEU_PROJETO');
+
+      if (configPreenchida && typeof firebase !== 'undefined') {
+        try {
+          if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+          }
+          const db = firebase.database();
+
+          db.ref('.info/connected').on('value', (snap) => {
+            if (snap.val() === true) {
+              setStatus('online', 'Ao vivo');
+            } else {
+              setStatus('erro', 'Reconectando...');
+            }
+          });
+
+          // Escuta o Firebase em tempo real (equivalente ao onValue na SDK v10 compat)
+          db.ref('bingo').on('value', (snapshot) => {
+            aplicarEstado(snapshot.val());
+          }, (err) => {
+            console.error('Erro na leitura do Firebase:', err);
+            setStatus('erro', 'Sem permissão no banco');
+          });
+          return;
+        } catch (err) {
+          console.error('Erro ao inicializar Firebase:', err);
+          setStatus('erro', 'Erro na config');
+          return;
+        }
+      }
+
+      // Modo teste local automático (antes de colar as chaves do Firebase)
+      setStatus('local', 'Teste Local');
+
+      try {
+        if ('BroadcastChannel' in window) {
+          const canal = new BroadcastChannel('bingo_canal_local_v1');
+          canal.onmessage = (ev) => {
+            if (ev && ev.data) {
+              ultimoLocalRaw = JSON.stringify(ev.data);
+              aplicarEstado(ev.data);
+            }
+          };
+        }
+      } catch (e) {}
+
+      const lerLocal = () => {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw === ultimoLocalRaw) return;
+          ultimoLocalRaw = raw;
+          aplicarEstado(raw ? JSON.parse(raw) : null);
+        } catch (e) {
+          console.warn('Falha ao ler localStorage:', e);
+        }
+      };
+
+      lerLocal();
+      window.addEventListener('storage', (e) => {
+        if (e.key === STORAGE_KEY) lerLocal();
+      });
+      setInterval(lerLocal, 400);
+    }
+
+    // Tela Cheia (com fallback webkit para TV Box Android)
+    function alternarTelaCheia() {
+      const doc = document;
+      const el = document.documentElement;
+      const emFull = doc.fullscreenElement || doc.webkitFullscreenElement;
+
+      if (!emFull) {
+        if (el.requestFullscreen) el.requestFullscreen();
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      } else {
+        if (doc.exitFullscreen) doc.exitFullscreen();
+        else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
+      }
+    }
+
+    function atualizarTextoFullscreen() {
+      const emFull = document.fullscreenElement || document.webkitFullscreenElement;
+      btnFullscreen.textContent = emFull ? '✕ Sair' : '⛶ Tela Cheia';
+    }
+
+    btnSom.addEventListener('click', (e) => {
+      e.stopPropagation();
+      alternarMute();
+    });
+    btnFullscreen.addEventListener('click', () => {
+      desbloquearAudioNaInteracao();
+      alternarTelaCheia();
+    });
+    document.addEventListener('pointerdown', desbloquearAudioNaInteracao, { passive: true });
+    document.addEventListener('keydown', desbloquearAudioNaInteracao, { passive: true });
+    document.addEventListener('fullscreenchange', atualizarTextoFullscreen);
+    document.addEventListener('webkitfullscreenchange', atualizarTextoFullscreen);
+
+    atualizarBotaoSom();
+    criarGrade();
+    inicializarConexao();
+  </script>
+</body>
+</html>
