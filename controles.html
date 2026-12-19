@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Controle do Bingo - Painel do Apresentador</title>
+
+  <!-- Firebase SDK v10 compat -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+
+  <style>
+    :root {
+      --bg-deep: #05070e;
+      --bg-panel: #0c1220;
+      --bg-card: #11192c;
+      --border: #1f2b44;
+      --border-glow: #2f436b;
+      --text: #f8fafc;
+      --muted: #8b9bb8;
+
+      --cor-B: #2563eb;
+      --glow-B: #3b82f6;
+      --cor-I: #dc2626;
+      --glow-I: #f87171;
+      --cor-N: #16a34a;
+      --glow-N: #4ade80;
+      --cor-G: #d97706;
+      --glow-G: #fbbf24;
+      --cor-O: #9333ea;
+      --glow-O: #c084fc;
+
+      --gold: #f59e0b;
+      --gold-bright: #fde047;
+      --danger: #dc2626;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      color: var(--text);
+      background-color: var(--bg-deep);
+      background-image:
+        radial-gradient(circle at 18% 0%, rgba(37, 99, 235, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 85% 10%, rgba(147, 51, 234, 0.12) 0%, transparent 40%),
+        radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 24px 24px;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 14px 16px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Cabeçalho eletrônico */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: linear-gradient(180deg, #131c31 0%, #0b1120 100%);
+      border: 1px solid var(--border-glow);
+      border-radius: 16px;
+      padding: 12px 18px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-leds {
+      display: flex;
+      gap: 5px;
+    }
+
+    .brand-led {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 0.78rem;
+      color: #fff;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.15);
+    }
+    .brand-led.b { background: var(--cor-B); box-shadow: 0 0 10px rgba(59, 130, 246, 0.6); }
+    .brand-led.i { background: var(--cor-I); box-shadow: 0 0 10px rgba(248, 113, 113, 0.6); }
+    .brand-led.n { background: var(--cor-N); box-shadow: 0 0 10px rgba(74, 222, 128, 0.6); }
+    .brand-led.g { background: var(--cor-G); box-shadow: 0 0 10px rgba(251, 191, 36, 0.6); }
+    .brand-led.o { background: var(--cor-O); box-shadow: 0 0 10px rgba(192, 132, 252, 0.6); }
+
+    header h1 {
+      margin: 0;
+      font-size: clamp(1.05rem, 2.3vw, 1.38rem);
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge-conexao {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.1);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: var(--muted);
+    }
+
+    .badge-conexao .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #94a3b8;
+    }
+
+    .badge-conexao.online {
+      background: rgba(22, 163, 74, 0.16);
+      border-color: rgba(74, 222, 128, 0.45);
+      color: #86efac;
+    }
+    .badge-conexao.online .dot {
+      background: #4ade80;
+      box-shadow: 0 0 10px #22c55e;
+    }
+
+    .badge-conexao.local {
+      background: rgba(217, 119, 6, 0.18);
+      border-color: rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+    }
+    .badge-conexao.local .dot {
+      background: #fbbf24;
+      box-shadow: 0 0 8px #f59e0b;
+    }
+
+    .badge-conexao.erro {
+      background: rgba(220, 38, 38, 0.18);
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fca5a5;
+    }
+    .badge-conexao.erro .dot {
+      background: #f87171;
+      box-shadow: 0 0 8px #ef4444;
+    }
+
+    .btn-som {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: #162238;
+      border: 1px solid #2e4166;
+      color: #e2e8f0;
+      border-radius: 999px;
+      padding: 8px 15px;
+      min-height: 40px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+
+    .btn-som:hover {
+      background: #1f304f;
+      border-color: #4f6ca3;
+    }
+
+    .btn-som.mutado {
+      background: rgba(220, 38, 38, 0.14);
+      border-color: rgba(248, 113, 113, 0.4);
+      color: #fca5a5;
+    }
+
+    /* Painéis principais */
+    .card {
+      background: linear-gradient(180deg, rgba(16, 24, 42, 0.96) 0%, rgba(10, 15, 28, 0.98) 100%);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: 0 10px 34px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+
+    .painel-controles {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 780px) {
+      .painel-controles {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Caixa de Pré-visualização estilo painel eletrônico */
+    .preview-box {
+      border: 2px dashed rgba(245, 158, 11, 0.45);
+      background: radial-gradient(circle at 50% 40%, rgba(245, 158, 11, 0.08) 0%, rgba(5, 8, 16, 0.9) 75%);
+      border-radius: 18px;
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      min-height: 230px;
+      transition: border-color 0.25s, box-shadow 0.25s, background 0.25s;
+    }
+
+    .preview-box.ativo {
+      border-style: solid;
+      border-color: #fbbf24;
+      box-shadow: 0 0 28px rgba(245, 158, 11, 0.2), inset 0 0 28px rgba(245, 158, 11, 0.08);
+    }
+
+    .preview-box.girando {
+      border-color: #60a5fa;
+      box-shadow: 0 0 32px rgba(59, 130, 246, 0.35), inset 0 0 24px rgba(59, 130, 246, 0.14);
+    }
+
+    .preview-titulo {
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1.4px;
+      color: #fcd34d;
+      margin-bottom: 14px;
+    }
+
+    .preview-bola-wrap {
+      width: 132px;
+      height: 132px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 35% 30%, #334155 0%, #0f172a 85%);
+      border: 4px solid #2b3b5a;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65);
+      transition: all 0.2s ease;
+    }
+
+    .preview-bola-wrap.letra-B {
+      background: radial-gradient(circle at 32% 28%, #60a5fa 0%, #2563eb 55%, #1e3a8a 100%);
+      border-color: #93c5fd;
+      box-shadow: 0 0 30px rgba(59, 130, 246, 0.55);
+    }
+    .preview-bola-wrap.letra-I {
+      background: radial-gradient(circle at 32% 28%, #fca5a5 0%, #dc2626 55%, #7f1d1d 100%);
+      border-color: #fca5a5;
+      box-shadow: 0 0 30px rgba(239, 68, 68, 0.55);
+    }
+    .preview-bola-wrap.letra-N {
+      background: radial-gradient(circle at 32% 28%, #86efac 0%, #16a34a 55%, #14532d 100%);
+      border-color: #86efac;
+      box-shadow: 0 0 30px rgba(34, 197, 94, 0.55);
+    }
+    .preview-bola-wrap.letra-G {
+      background: radial-gradient(circle at 32% 28%, #fde68a 0%, #d97706 55%, #78350f 100%);
+      border-color: #fcd34d;
+      box-shadow: 0 0 30px rgba(245, 158, 11, 0.55);
+    }
+    .preview-bola-wrap.letra-O {
+      background: radial-gradient(circle at 32% 28%, #e9d5ff 0%, #9333ea 55%, #581c87 100%);
+      border-color: #d8b4fe;
+      box-shadow: 0 0 30px rgba(168, 85, 247, 0.55);
+    }
+
+    .preview-bola-miolo {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 28%, #ffffff 0%, #eef2f7 70%, #cbd5e1 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 -4px 8px rgba(15, 23, 42, 0.25);
+      color: #0f172a;
+    }
+
+    .preview-bola-wrap.vazia .preview-bola-miolo {
+      background: radial-gradient(circle at 50% 40%, #1e293b 0%, #0f172a 100%);
+      color: #475569;
+    }
+
+    .preview-letra {
+      font-size: 1rem;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: 1.5px;
+      color: #334155;
+    }
+
+    .preview-bola-wrap.vazia .preview-letra {
+      color: #475569;
+      font-size: 0.72rem;
+    }
+
+    .preview-numero {
+      font-size: 2.5rem;
+      font-weight: 900;
+      line-height: 0.96;
+      letter-spacing: -1px;
+    }
+
+    .preview-hint {
+      margin-top: 12px;
+      font-size: 0.86rem;
+      color: var(--muted);
+      max-width: 320px;
+      line-height: 1.35;
+    }
+
+    /* Botões grandes para Tablet */
+    .acoes {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 13px;
+    }
+
+    .btn-acao {
+      font-family: inherit;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      border: none;
+      border-radius: 15px;
+      cursor: pointer;
+      color: #fff;
+      padding: 18px 20px;
+      min-height: 68px;
+      font-size: clamp(0.98rem, 2.1vw, 1.18rem);
+      transition: transform 0.08s ease, filter 0.15s ease, box-shadow 0.15s ease;
+      touch-action: manipulation;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .btn-acao:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn-acao:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+      box-shadow: none !important;
+    }
+
+    .btn-sortear {
+      background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+      border: 1px solid #60a5fa;
+      box-shadow: 0 6px 22px rgba(37, 99, 235, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+    .btn-sortear:hover:not(:disabled) {
+      filter: brightness(1.1);
+    }
+
+    .btn-enviar {
+      background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+      border: 2px solid #86efac;
+      min-height: 76px;
+      font-size: clamp(1.04rem, 2.3vw, 1.28rem);
+      box-shadow: 0 8px 26px rgba(34, 197, 94, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+    .btn-enviar:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    .btn-reiniciar {
+      background: rgba(220, 38, 38, 0.12);
+      border: 1px solid rgba(248, 113, 113, 0.42);
+      color: #fca5a5;
+      min-height: 52px;
+      padding: 12px 16px;
+      font-size: 0.9rem;
+    }
+    .btn-reiniciar:hover:not(:disabled) {
+      background: #dc2626;
+      border-color: #f87171;
+      color: #fff;
+      box-shadow: 0 4px 18px rgba(220, 38, 38, 0.45);
+    }
+
+    /* Barra de status do jogo */
+    .resumo-barra {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    @media (max-width: 520px) {
+      .resumo-barra {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .stat {
+      background: #070b14;
+      border: 1px solid #1b2842;
+      border-radius: 13px;
+      padding: 10px 14px;
+      text-align: center;
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    .stat-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1.1px;
+      font-weight: 700;
+    }
+
+    .stat-val {
+      font-size: 1.48rem;
+      font-weight: 900;
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+      color: #e2e8f0;
+    }
+
+    .stat-val.destaque {
+      color: #fde047;
+      text-shadow: 0 0 12px rgba(250, 204, 21, 0.4);
+    }
+
+    .ultimos-wrap {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(31, 43, 68, 0.8);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.84rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .mini-bola {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-weight: 900;
+      font-size: 0.86rem;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Grade eletrônica de Histórico (5 colunas B-I-N-G-O) */
+    .grade-header-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .grade-titulo {
+      margin: 0;
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #e2e8f0;
+    }
+
+    .legenda-grade {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .grade-bingo {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      background: #060a13;
+      border: 1px solid #1b2842;
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: inset 0 4px 20px rgba(0, 0, 0, 0.65);
+    }
+
+    @media (max-width: 560px) {
+      .grade-bingo {
+        gap: 6px;
+        padding: 8px;
+      }
+    }
+
+    .coluna-bingo {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .coluna-header {
+      text-align: center;
+      font-size: clamp(1.15rem, 2.7vw, 1.55rem);
+      font-weight: 900;
+      padding: 10px 4px;
+      border-radius: 11px;
+      color: #fff;
+      letter-spacing: 1.5px;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    .hdr-B { background: linear-gradient(180deg, #3b82f6, #1d4ed8); box-shadow: 0 0 14px rgba(59, 130, 246, 0.35); }
+    .hdr-I { background: linear-gradient(180deg, #ef4444, #b91c1c); box-shadow: 0 0 14px rgba(239, 68, 68, 0.35); }
+    .hdr-N { background: linear-gradient(180deg, #22c55e, #15803d); box-shadow: 0 0 14px rgba(34, 197, 94, 0.35); }
+    .hdr-G { background: linear-gradient(180deg, #f59e0b, #b45309); box-shadow: 0 0 14px rgba(245, 158, 11, 0.35); }
+    .hdr-O { background: linear-gradient(180deg, #a855f7, #7e22ce); box-shadow: 0 0 14px rgba(168, 85, 247, 0.35); }
+
+    .celula-num {
+      text-align: center;
+      padding: 10px 2px;
+      border-radius: 9px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(0.95rem, 2.1vw, 1.18rem);
+      background: #0d1424;
+      border: 1px solid #18233a;
+      color: #364766;
+      transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease;
+    }
+
+    .celula-num.em-preview {
+      border: 2px dashed #fbbf24;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.16);
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.3);
+    }
+
+    .celula-num.sorteado {
+      color: #ffffff;
+      font-weight: 900;
+      border-color: rgba(255, 255, 255, 0.25);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    .celula-num.sorteado.col-B { background: var(--cor-B); box-shadow: 0 0 12px rgba(59, 130, 246, 0.55); }
+    .celula-num.sorteado.col-I { background: var(--cor-I); box-shadow: 0 0 12px rgba(239, 68, 68, 0.55); }
+    .celula-num.sorteado.col-N { background: var(--cor-N); box-shadow: 0 0 12px rgba(34, 197, 94, 0.55); }
+    .celula-num.sorteado.col-G { background: var(--cor-G); box-shadow: 0 0 12px rgba(245, 158, 11, 0.55); }
+    .celula-num.sorteado.col-O { background: var(--cor-O); box-shadow: 0 0 12px rgba(168, 85, 247, 0.55); }
+
+    .celula-num.ultimo {
+      outline: 3px solid #fef08a;
+      outline-offset: 1px;
+      transform: scale(1.04);
+      z-index: 2;
+      position: relative;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-leds" aria-hidden="true">
+          <span class="brand-led b">B</span>
+          <span class="brand-led i">I</span>
+          <span class="brand-led n">N</span>
+          <span class="brand-led g">G</span>
+          <span class="brand-led o">O</span>
+        </div>
+        <h1>Controle do Apresentador</h1>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-som" class="btn-som" type="button" aria-label="Ativar ou mutar som da roleta">
+          <span id="som-icone">🔊</span>
+          <span id="som-texto">Som Ativo</span>
+        </button>
+        <div id="badge-conexao" class="badge-conexao">
+          <span class="dot"></span>
+          <span id="badge-texto">Conectando...</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="painel-controles">
+        <div id="preview-box" class="preview-box">
+          <div class="preview-titulo">Pré-visualização (Somente Controle)</div>
+          <div id="preview-bola-wrap" class="preview-bola-wrap vazia">
+            <div class="preview-bola-miolo">
+              <div id="preview-letra" class="preview-letra">AGUARD.</div>
+              <div id="preview-numero" class="preview-numero">--</div>
+            </div>
+          </div>
+          <div id="preview-hint" class="preview-hint">
+            Toque em "Sortear Número" para girar a roleta e conferir a prévia antes de enviar ao telão.
+          </div>
+        </div>
+
+        <div class="acoes">
+          <button id="btn-sortear" class="btn-acao btn-sortear" type="button">
+            <span>🎲</span>
+            <span>Sortear Número</span>
+          </button>
+          <button id="btn-enviar" class="btn-acao btn-enviar" type="button" disabled>
+            <span>📺</span>
+            <span>Enviar para o Telão</span>
+          </button>
+          <button id="btn-reiniciar" class="btn-acao btn-reiniciar" type="button">
+            <span>🔄</span>
+            <span>Reiniciar Bingo</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="resumo-barra">
+        <div class="stat">
+          <div class="stat-label">No Telão Agora</div>
+          <div id="status-ultimo" class="stat-val destaque">--</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Enviados</div>
+          <div id="status-total" class="stat-val">0 / 75</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Restantes</div>
+          <div id="status-restantes" class="stat-val">75</div>
+        </div>
+      </div>
+
+      <div class="ultimos-wrap">
+        <span>Últimos enviados:</span>
+        <div id="ultimos-lista" style="display:flex; flex-wrap:wrap; gap:6px;">
+          <span>Nenhum ainda</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="grade-header-bar">
+        <h2 class="grade-titulo">Histórico Completo (1 a 75)</h2>
+        <span class="legenda-grade">Aceso = no telão • Borda tracejada = prévia</span>
+      </div>
+      <div id="grade-bingo" class="grade-bingo"></div>
+    </section>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. COLE SUAS CREDENCIAIS DO FIREBASE AQUI (mesmo bloco no telao.html)
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "COLE_SUA_API_KEY_AQUI",
+      authDomain: "SEU_PROJETO.firebaseapp.com",
+      databaseURL: "https://SEU_PROJETO-default-rtdb.firebaseio.com",
+      projectId: "SEU_PROJETO",
+      storageBucket: "SEU_PROJETO.firebasestorage.app",
+      messagingSenderId: "SEU_SENDER_ID",
+      appId: "SEU_APP_ID"
+    };
+    // =========================================================================
+
+    const LETRAS = ['B', 'I', 'N', 'G', 'O'];
+    const CORES = {
+      B: '#2563eb',
+      I: '#dc2626',
+      N: '#16a34a',
+      G: '#d97706',
+      O: '#9333ea'
+    };
+    const STORAGE_KEY = 'bingo_estado_local_v1';
+    const MUTE_KEY = 'bingo_controle_mutado_v1';
+
+    let db = null;
+    let bingoRef = null;
+    let usandoFirebase = false;
+    let ultimoLocalRaw = null;
+    let canalLocal = null;
+
+    let estado = { atual: null, historico: [] };
+    let previewNumero = null;
+    let sorteando = false;
+    let spinTimer = null;
+
+    // Áudio (Web Audio API - sem arquivos externos)
+    let audioCtx = null;
+    let mutado = localStorage.getItem(MUTE_KEY) === 'true';
+
+    // Elementos DOM
+    const btnSom = document.getElementById('btn-som');
+    const somIcone = document.getElementById('som-icone');
+    const somTexto = document.getElementById('som-texto');
+    const badgeConexao = document.getElementById('badge-conexao');
+    const badgeTexto = document.getElementById('badge-texto');
+    const previewBox = document.getElementById('preview-box');
+    const previewBolaWrap = document.getElementById('preview-bola-wrap');
+    const previewLetra = document.getElementById('preview-letra');
+    const previewNumeroEl = document.getElementById('preview-numero');
+    const previewHint = document.getElementById('preview-hint');
+    const btnSortear = document.getElementById('btn-sortear');
+    const btnEnviar = document.getElementById('btn-enviar');
+    const btnReiniciar = document.getElementById('btn-reiniciar');
+    const statusUltimo = document.getElementById('status-ultimo');
+    const statusTotal = document.getElementById('status-total');
+    const statusRestantes = document.getElementById('status-restantes');
+    const ultimosLista = document.getElementById('ultimos-lista');
+    const gradeBingo = document.getElementById('grade-bingo');
+
+    function getLetra(n) {
+      if (n <= 15) return 'B';
+      if (n <= 30) return 'I';
+      if (n <= 45) return 'N';
+      if (n <= 60) return 'G';
+      return 'O';
+    }
+
+    function formatarNum(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function normalizarHistorico(raw) {
+      if (!raw) return [];
+      const arr = Array.isArray(raw) ? raw : Object.values(raw);
+      const validos = arr.map(Number).filter(n => n >= 1 && n <= 75);
+      return [...new Set(validos)];
+    }
+
+    // ---- Sistema de Som (Roleta + Confirmação) ----
+    function garantirAudio() {
+      if (!audioCtx) {
+        const AudioClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioClass) return null;
+        audioCtx = new AudioClass();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function tocarTickRoleta(velocidadeNorm) {
+      if (mutado) return;
+      const ctx = garantirAudio();
+      if (!ctx) return;
+
+      const agora = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+
+      // Som seco tipo palheta da roleta batendo nos pinos
+      osc.type = 'triangle';
+      const freqBase = 520 + (1 - velocidadeNorm) * 260;
+      osc.frequency.setValueAtTime(freqBase, agora);
+      osc.frequency.exponentialRampToValueAtTime(160, agora + 0.042);
+
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1250, agora);
+      filter.Q.setValueAtTime(2.2, agora);
+
+      gain.gain.setValueAtTime(0.001, agora);
+      gain.gain.linearRampToValueAtTime(0.24, agora + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.001, agora + 0.05);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(agora);
+      osc.stop(agora + 0.055);
+    }
+
+    function tocarChimeParada() {
+      if (mutado) return;
+      const ctx = garantirAudio();
+      if (!ctx) return;
+
+      const agora = ctx.currentTime;
+      const notas = [523.25, 659.25, 783.99];
+      notas.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        const inicio = agora + idx * 0.055;
+        osc.frequency.setValueAtTime(freq, inicio);
+        gain.gain.setValueAtTime(0.001, inicio);
+        gain.gain.linearRampToValueAtTime(0.14, inicio + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, inicio + 0.36);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(inicio);
+        osc.stop(inicio + 0.38);
+      });
+    }
+
+    function tocarEnvioConfirmado() {
+      if (mutado) return;
+      const ctx = garantirAudio();
+      if (!ctx) return;
+
+      const agora = ctx.currentTime;
+      [659.25, 987.77].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        const t = agora + i * 0.07;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.12, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.27);
+      });
+    }
+
+    function atualizarBotaoSom() {
+      btnSom.classList.toggle('mutado', mutado);
+      somIcone.textContent = mutado ? '🔇' : '🔊';
+      somTexto.textContent = mutado ? 'Mudo' : 'Som Ativo';
+    }
+
+    function alternarMute() {
+      mutado = !mutado;
+      try {
+        localStorage.setItem(MUTE_KEY, String(mutado));
+      } catch (e) {}
+      if (!mutado) {
+        garantirAudio();
+        tocarTickRoleta(0.2);
+      }
+      atualizarBotaoSom();
+    }
+
+    // ---- Interface ----
+    function setBadge(classe, texto) {
+      badgeConexao.className = 'badge-conexao ' + classe;
+      badgeTexto.textContent = texto;
+    }
+
+    function criarGrade() {
+      gradeBingo.innerHTML = '';
+      LETRAS.forEach((letra, idx) => {
+        const col = document.createElement('div');
+        col.className = 'coluna-bingo';
+
+        const hdr = document.createElement('div');
+        hdr.className = 'coluna-header hdr-' + letra;
+        hdr.textContent = letra;
+        col.appendChild(hdr);
+
+        const inicio = idx * 15 + 1;
+        const fim = inicio + 14;
+        for (let n = inicio; n <= fim; n++) {
+          const cel = document.createElement('div');
+          cel.id = 'ctrl-cel-' + n;
+          cel.className = 'celula-num col-' + letra;
+          cel.textContent = formatarNum(n);
+          col.appendChild(cel);
+        }
+
+        gradeBingo.appendChild(col);
+      });
+    }
+
+    function atualizarVisualBolaPreview(num) {
+      if (num === null) {
+        previewBolaWrap.className = 'preview-bola-wrap vazia';
+        previewLetra.textContent = 'AGUARD.';
+        previewNumeroEl.textContent = '--';
+        return;
+      }
+      const l = getLetra(num);
+      previewBolaWrap.className = 'preview-bola-wrap letra-' + l;
+      previewLetra.textContent = l;
+      previewNumeroEl.textContent = formatarNum(num);
+    }
+
+    function renderizar() {
+      const historicoSet = new Set(estado.historico);
+      const atualNum = estado.atual ? estado.atual.numero : null;
+
+      for (let n = 1; n <= 75; n++) {
+        const cel = document.getElementById('ctrl-cel-' + n);
+        if (!cel) continue;
+        cel.classList.toggle('sorteado', historicoSet.has(n));
+        cel.classList.toggle('ultimo', atualNum === n);
+        cel.classList.toggle('em-preview', !sorteando && previewNumero === n && !historicoSet.has(n));
+      }
+
+      if (!sorteando) {
+        previewBox.classList.remove('girando');
+        if (previewNumero !== null) {
+          previewBox.classList.add('ativo');
+          atualizarVisualBolaPreview(previewNumero);
+          previewHint.textContent = 'Ainda NÃO está no telão. Toque em "Enviar para o Telão" para exibir ou sorteie outro.';
+          btnEnviar.disabled = false;
+        } else {
+          previewBox.classList.remove('ativo');
+          atualizarVisualBolaPreview(null);
+          previewHint.textContent = estado.historico.length >= 75
+            ? 'Todos os 75 números já foram enviados para o telão!'
+            : 'Toque em "Sortear Número" para girar a roleta e conferir a prévia antes de enviar ao telão.';
+          btnEnviar.disabled = true;
+        }
+      }
+
+      btnSortear.disabled = sorteando || estado.historico.length >= 75;
+
+      statusUltimo.textContent = estado.atual
+        ? (estado.atual.letra || getLetra(estado.atual.numero)) + ' - ' + formatarNum(estado.atual.numero)
+        : '--';
+      statusTotal.textContent = estado.historico.length + ' / 75';
+      statusRestantes.textContent = String(75 - estado.historico.length);
+
+      ultimosLista.innerHTML = '';
+      if (estado.historico.length === 0) {
+        const span = document.createElement('span');
+        span.textContent = 'Nenhum ainda';
+        ultimosLista.appendChild(span);
+      } else {
+        const recentes = estado.historico.slice(-6).reverse();
+        recentes.forEach((n) => {
+          const l = getLetra(n);
+          const chip = document.createElement('span');
+          chip.className = 'mini-bola';
+          chip.style.background = CORES[l];
+          chip.textContent = l + '-' + formatarNum(n);
+          ultimosLista.appendChild(chip);
+        });
+      }
+    }
+
+    function aplicarEstado(raw) {
+      const historico = normalizarHistorico(raw && raw.historico);
+      const atual = raw && raw.atual && raw.atual.numero ? {
+        numero: Number(raw.atual.numero),
+        letra: raw.atual.letra || getLetra(Number(raw.atual.numero)),
+        id: raw.atual.id || 0
+      } : null;
+
+      estado = { atual, historico };
+      if (!sorteando && previewNumero !== null && estado.historico.includes(previewNumero)) {
+        previewNumero = null;
+      }
+      renderizar();
+    }
+
+    function salvarEstado(novoEstado) {
+      if (usandoFirebase && bingoRef) {
+        const payload = novoEstado.historico.length === 0 && !novoEstado.atual
+          ? { atual: null, historico: null }
+          : { atual: novoEstado.atual, historico: novoEstado.historico };
+        return bingoRef.set(payload);
+      } else {
+        const serialized = JSON.stringify(novoEstado);
+        ultimoLocalRaw = serialized;
+        try {
+          localStorage.setItem(STORAGE_KEY, serialized);
+        } catch (e) {
+          console.warn('Falha ao gravar no localStorage:', e);
+        }
+        if (canalLocal) {
+          try {
+            canalLocal.postMessage(novoEstado);
+          } catch (e) {}
+        }
+        return Promise.resolve();
+      }
+    }
+
+    function cancelarSpin() {
+      if (spinTimer) {
+        clearTimeout(spinTimer);
+        spinTimer = null;
+      }
+      sorteando = false;
+      previewBox.classList.remove('girando');
+    }
+
+    function sortearNumero() {
+      if (sorteando) return;
+      garantirAudio();
+
+      const usados = new Set(estado.historico);
+      const disponiveis = [];
+      for (let i = 1; i <= 75; i++) {
+        if (!usados.has(i)) disponiveis.push(i);
+      }
+      if (disponiveis.length === 0) {
+        alert('Todos os 75 números já foram sorteados!');
+        return;
+      }
+
+      let candidatos = disponiveis;
+      if (disponiveis.length > 1 && previewNumero !== null) {
+        candidatos = disponiveis.filter(n => n !== previewNumero);
+      }
+      const sorteadoFinal = candidatos[Math.floor(Math.random() * candidatos.length)];
+
+      // Animação curta da roleta + ticks desacelerando na pré-visualização
+      sorteando = true;
+      btnSortear.disabled = true;
+      btnEnviar.disabled = true;
+      previewBox.classList.remove('ativo');
+      previewBox.classList.add('girando');
+      previewHint.textContent = 'Girando roleta...';
+
+      const delays = [50, 55, 62, 70, 82, 95, 112, 132, 160, 195];
+      let passo = 0;
+
+      const rodarPasso = () => {
+        if (passo < delays.length) {
+          const fake = disponiveis[Math.floor(Math.random() * disponiveis.length)];
+          atualizarVisualBolaPreview(fake);
+          tocarTickRoleta(passo / delays.length);
+          const delay = delays[passo];
+          passo++;
+          spinTimer = setTimeout(rodarPasso, delay);
+        } else {
+          spinTimer = null;
+          sorteando = false;
+          previewNumero = sorteadoFinal;
+          tocarChimeParada();
+          renderizar();
+        }
+      };
+
+      rodarPasso();
+    }
+
+    function enviarParaTelao() {
+      if (sorteando || previewNumero === null) return;
+      garantirAudio();
+
+      const num = previewNumero;
+      if (estado.historico.includes(num)) {
+        previewNumero = null;
+        renderizar();
+        return;
+      }
+
+      const novoEstado = {
+        atual: {
+          numero: num,
+          letra: getLetra(num),
+          id: Date.now()
+        },
+        historico: [...estado.historico, num]
+      };
+
+      btnEnviar.disabled = true;
+      salvarEstado(novoEstado)
+        .then(() => {
+          tocarEnvioConfirmado();
+          previewNumero = null;
+          if (!usandoFirebase) {
+            aplicarEstado(novoEstado);
+          }
+        })
+        .catch((err) => {
+          console.error('Erro ao enviar:', err);
+          alert('Erro ao gravar no Firebase. Verifique as regras do Realtime Database.\n' + err.message);
+          renderizar();
+        });
+    }
+
+    function reiniciarBingo() {
+      const ok = confirm('Tem certeza que deseja reiniciar o Bingo? Todo o histórico e o número atual no telão serão apagados.');
+      if (!ok) return;
+
+      cancelarSpin();
+      const limpo = { atual: null, historico: [] };
+      salvarEstado(limpo)
+        .then(() => {
+          previewNumero = null;
+          if (!usandoFirebase) {
+            aplicarEstado(limpo);
+          } else {
+            renderizar();
+          }
+        })
+        .catch((err) => {
+          console.error('Erro ao reiniciar:', err);
+          alert('Erro ao limpar dados no Firebase:\n' + err.message);
+        });
+    }
+
+    function inicializarConexao() {
+      const configPreenchida =
+        firebaseConfig &&
+        typeof firebaseConfig.apiKey === 'string' &&
+        firebaseConfig.apiKey.trim() !== '' &&
+        !firebaseConfig.apiKey.includes('COLE_SUA_API_KEY_AQUI') &&
+        firebaseConfig.databaseURL &&
+        !firebaseConfig.databaseURL.includes('SEU_PROJETO');
+
+      if (configPreenchida && typeof firebase !== 'undefined') {
+        try {
+          if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+          }
+          db = firebase.database();
+          bingoRef = db.ref('bingo');
+          usandoFirebase = true;
+
+          db.ref('.info/connected').on('value', (snap) => {
+            if (snap.val() === true) {
+              setBadge('online', 'Firebase Ao Vivo');
+            } else {
+              setBadge('erro', 'Reconectando...');
+            }
+          });
+
+          bingoRef.on('value', (snapshot) => {
+            aplicarEstado(snapshot.val());
+          }, (err) => {
+            console.error('Erro na leitura do Firebase:', err);
+            setBadge('erro', 'Sem permissão no banco');
+          });
+          return;
+        } catch (err) {
+          console.error('Falha ao inicializar Firebase:', err);
+          setBadge('erro', 'Erro na config do Firebase');
+          return;
+        }
+      }
+
+      // Modo teste local automático (sincroniza abas antes de colar as chaves)
+      usandoFirebase = false;
+      setBadge('local', 'Teste Local (sem Firebase)');
+
+      try {
+        if ('BroadcastChannel' in window) {
+          canalLocal = new BroadcastChannel('bingo_canal_local_v1');
+          canalLocal.onmessage = (ev) => {
+            if (ev && ev.data) {
+              ultimoLocalRaw = JSON.stringify(ev.data);
+              aplicarEstado(ev.data);
+            }
+          };
+        }
+      } catch (e) {}
+
+      const carregarLocal = () => {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw === ultimoLocalRaw) return;
+          ultimoLocalRaw = raw;
+          aplicarEstado(raw ? JSON.parse(raw) : null);
+        } catch (e) {
+          console.warn('Falha ao ler localStorage:', e);
+        }
+      };
+
+      carregarLocal();
+      window.addEventListener('storage', (e) => {
+        if (e.key === STORAGE_KEY) carregarLocal();
+      });
+      setInterval(carregarLocal, 450);
+    }
+
+    btnSom.addEventListener('click', alternarMute);
+    btnSortear.addEventListener('click', sortearNumero);
+    btnEnviar.addEventListener('click', enviarParaTelao);
+    btnReiniciar.addEventListener('click', reiniciarBingo);
+
+    atualizarBotaoSom();
+    criarGrade();
+    renderizar();
+    inicializarConexao();
+  </script>
+</body>
+</html>
