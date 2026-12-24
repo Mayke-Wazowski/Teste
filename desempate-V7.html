@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>BINGO 75 V7 — Desempate (M.Ganhadores)</title>
+  <link rel="icon" type="image/svg+xml" href="./icon-V7.svg" />
+  <link rel="manifest" href="./manifest-V7.json" />
+  <style>
+    :root {
+      --bg: #090e1a; --card: #131c31; --border: #24324c;
+      --text: #f8fafc; --muted: #94a3b8; --gold: #facc15;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #451a03 0%, var(--bg) 52%);
+      color: var(--text); min-height: 100vh;
+    }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      padding: 12px 16px; background: rgba(15,23,42,.92); border-bottom: 1px solid var(--border);
+    }
+    .brand { font-weight: 900; font-size: 1.05rem; margin-right: auto; }
+    .pill { background: #1e293b; padding: 6px 12px; border-radius: 999px; font-size: .85rem; font-weight: 700; display:flex; align-items:center; gap:6px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #f59e0b; }
+    .dot.ok { background: #10b981; }
+    .hdr-btn, .hdr-link {
+      border: 1px solid var(--border); background: #1e293b; color: #fff;
+      padding: 7px 11px; border-radius: 10px; font-size: .85rem; font-weight: 700;
+      text-decoration: none; cursor: pointer;
+    }
+    main { max-width: 1040px; margin: 0 auto; padding: 18px 16px 40px; display: flex; flex-direction: column; gap: 16px; }
+    .panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+      padding: 18px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .parts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+    .parts-grid input {
+      width: 100%; padding: 11px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: #0b1220; color: #fff; font-size: .95rem;
+    }
+    button.act {
+      border: none; border-radius: 12px; padding: 12px 16px; font-weight: 800;
+      font-size: .95rem; color: #fff; background: #334155; cursor: pointer;
+    }
+    button.act:disabled { opacity: .45; cursor: not-allowed; }
+    button.prep { background: #d97706; }
+    button.start { background: #2563eb; }
+    button.back { background: #475569; }
+    .countdown {
+      text-align: center; font-size: clamp(4.5rem, 16vh, 8.5rem); font-weight: 900;
+      color: var(--gold); text-shadow: 0 0 28px rgba(250,204,21,.45); line-height: 1.05;
+    }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    .card {
+      background: #0b1220; border: 2px solid #334155; border-radius: 16px;
+      padding: 16px; text-align: center;
+    }
+    .card.winner { border-color: var(--gold); background: #78350f; box-shadow: 0 0 24px rgba(250,204,21,.5); }
+    .card .name { font-weight: 800; font-size: 1.05rem; margin-bottom: 8px; }
+    .card .stone { font-size: 2.3rem; font-weight: 900; color: var(--gold); }
+
+    .backdrop {
+      position: fixed; inset: 0; background: rgba(2,6,23,.78); z-index: 100;
+      display: none; place-items: center; padding: 16px;
+    }
+    .backdrop.open { display: grid; }
+    .modal {
+      width: min(440px, 100%); background: #0f172a; border: 1px solid #334155;
+      border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .modal h3, .modal p { margin: 0; }
+    .modal p { color: #cbd5e1; line-height: 1.5; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">🏆 BINGO 75 — DESEMPATE (M.GANHADORES) V7</div>
+    <div class="pill"><span class="dot" id="connDot"></span><span id="connText">Conectando...</span></div>
+    <button class="hdr-btn" id="btnMute">🔊 Som</button>
+    <button class="hdr-btn" id="btnFull">⛶ Tela Cheia</button>
+    <a class="hdr-link" href="./controle-V7.html">🎛️ Controle</a>
+    <a class="hdr-link" href="./telao-V7.html" target="_blank" rel="noopener">📺 Telão</a>
+  </header>
+
+  <main>
+    <section class="panel">
+      <div style="color:var(--muted);font-size:.92rem;">
+        Sincroniza diretamente com o nó <code>bingo_evento/desempate</code> no Firebase.
+      </div>
+      <div class="row">
+        <span>Participantes (2–12):</span>
+        <button class="hdr-btn" id="btnMinus">−</button>
+        <strong id="countLabel" style="font-size:1.1rem;min-width:24px;text-align:center;">2</strong>
+        <button class="hdr-btn" id="btnPlus">+</button>
+      </div>
+      <div class="parts-grid" id="partsGrid"></div>
+      <div class="row">
+        <button class="act prep" id="btnPrep">⚙️ Preparar Desempate</button>
+        <button class="act start" id="btnStart" disabled>⏱️ Iniciar Contagem (5s)</button>
+        <button class="act back" id="btnExit">← Voltar Telão ao Bingo</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div id="statusMsg" style="text-align:center;color:#fde68a;font-weight:700;">
+        Configure os nomes acima e clique em Preparar Desempate.
+      </div>
+      <div class="countdown" id="cdDisplay">5</div>
+      <div class="cards" id="cards"></div>
+    </section>
+  </main>
+
+  <div class="backdrop" id="modalExit">
+    <div class="modal">
+      <h3>← Voltar ao Bingo?</h3>
+      <p>O telão vai sair do desempate e voltar para a tela normal do bingo. O desempate em andamento será cancelado.</p>
+      <div class="modal-actions">
+        <button class="act" id="btnStay">Ficar no desempate</button>
+        <button class="act start" id="btnConfirmExit">Voltar ao Bingo</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="./config-V7.js"></script>
+  <script>
+    BingoCore.registerSW();
+    const store = new BingoCore.BingoStore();
+    let names = ['Participante 1', 'Participante 2'];
+    let currentState = store.state;
+    let cdTimer = null;
+    let revealTimer = null;
+    let activeRound = null;
+    let lastBeep = null;
+
+    function cancelTimers() {
+      if (cdTimer) { clearInterval(cdTimer); cdTimer = null; }
+      if (revealTimer) { clearTimeout(revealTimer); revealTimer = null; }
+      activeRound = null;
+      lastBeep = null;
+    }
+
+    function renderInputs() {
+      document.getElementById('countLabel').textContent = names.length;
+      const grid = document.getElementById('partsGrid');
+      grid.innerHTML = '';
+      names.forEach((n, i) => {
+        const inp = document.createElement('input');
+        inp.type = 'text'; inp.maxLength = 28; inp.value = n;
+        inp.placeholder = 'Participante ' + (i + 1);
+        inp.addEventListener('input', () => { names[i] = inp.value; });
+        grid.appendChild(inp);
+      });
+    }
+    renderInputs();
+
+    document.getElementById('btnMinus').addEventListener('click', () => {
+      if (names.length > 2) { names.pop(); renderInputs(); }
+    });
+    document.getElementById('btnPlus').addEventListener('click', () => {
+      if (names.length < 12) { names.push('Participante ' + (names.length + 1)); renderInputs(); }
+    });
+
+    document.getElementById('btnPrep').addEventListener('click', async () => {
+      BingoCore.Sound.unlock();
+      cancelTimers();
+      const nums = BingoCore.uniqueNumbers(names.length);
+      let winIdx = 0; let winNum = -1;
+      const parts = names.map((n, idx) => {
+        if (nums[idx] > winNum) { winNum = nums[idx]; winIdx = idx; }
+        return { nome: BingoCore.sanitizeName(n, 'Jogador ' + (idx + 1)), numero: nums[idx] };
+      });
+      const rodadaId = ((currentState.desempate && currentState.desempate.rodadaId) || 0) + 1;
+      await store.enqueueAndApply({
+        type: 'DESEMPATE_PREPARAR',
+        participantes: parts,
+        vencedorIndice: winIdx,
+        vencedorNumero: winNum,
+        duracaoSegundos: 5,
+        rodadaId
+      });
+    });
+
+    document.getElementById('btnStart').addEventListener('click', async () => {
+      BingoCore.Sound.unlock();
+      if (currentState.modo !== 'desempate' || currentState.desempate.status !== 'preparado') return;
+      const rodadaId = currentState.desempate.rodadaId;
+      const dur = 5;
+      cancelTimers();
+      activeRound = rodadaId;
+      await store.enqueueAndApply({ type: 'DESEMPATE_INICIAR', duracaoSegundos: dur, rodadaId });
+      revealTimer = setTimeout(() => {
+        if (
+          activeRound === rodadaId &&
+          currentState.modo === 'desempate' &&
+          currentState.desempate.status === 'contagem' &&
+          currentState.desempate.rodadaId === rodadaId
+        ) {
+          store.enqueueAndApply({ type: 'DESEMPATE_REVELAR', rodadaId });
+        }
+        revealTimer = null;
+      }, dur * 1000 + 80);
+    });
+
+    const modalExit = document.getElementById('modalExit');
+    document.getElementById('btnExit').addEventListener('click', () => modalExit.classList.add('open'));
+    document.getElementById('btnStay').addEventListener('click', () => modalExit.classList.remove('open'));
+    modalExit.addEventListener('click', (e) => { if (e.target === modalExit) modalExit.classList.remove('open'); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') modalExit.classList.remove('open'); });
+
+    document.getElementById('btnConfirmExit').addEventListener('click', async () => {
+      modalExit.classList.remove('open');
+      cancelTimers();
+      await store.enqueueAndApply({ type: 'VOLTAR_BINGO' });
+    });
+
+    const btnMute = document.getElementById('btnMute');
+    const syncMute = () => { btnMute.textContent = BingoCore.Sound.isMuted() ? '🔇 Mudo' : '🔊 Som'; };
+    syncMute();
+    btnMute.addEventListener('click', () => {
+      BingoCore.Sound.unlock();
+      BingoCore.Sound.setMuted(!BingoCore.Sound.isMuted());
+      syncMute();
+    });
+    document.getElementById('btnFull').addEventListener('click', () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    });
+
+    store.onStatus((st) => {
+      document.getElementById('connDot').classList.toggle('ok', st.connected);
+      document.getElementById('connText').textContent = st.label;
+    });
+
+    store.onState((s) => {
+      currentState = s;
+      const d = s.desempate || { status: 'idle', participantes: [] };
+      const btnStart = document.getElementById('btnStart');
+      btnStart.disabled = !(s.modo === 'desempate' && d.status === 'preparado');
+
+      const msg = document.getElementById('statusMsg');
+      const cd = document.getElementById('cdDisplay');
+      const cards = document.getElementById('cards');
+      cards.innerHTML = '';
+
+      if (s.modo !== 'desempate' || d.status === 'idle') {
+        cancelTimers();
+        cd.style.display = 'block';
+        cd.textContent = '5';
+        msg.textContent = 'Configure os nomes acima e clique em Preparar Desempate.';
+        return;
+      }
+
+      if (d.status === 'preparado') {
+        if (cdTimer) { clearInterval(cdTimer); cdTimer = null; }
+        cd.style.display = 'block';
+        cd.textContent = String(d.duracaoSegundos || 5);
+        msg.textContent = 'Pronto! Clique em Iniciar Contagem (5s) para revelar simultaneamente no Telão.';
+      } else if (d.status === 'contagem') {
+        msg.textContent = 'Contagem regressiva sincronizada em andamento...';
+        cd.style.display = 'block';
+        const durMs = (d.duracaoSegundos || 5) * 1000;
+        const startMs = d.iniciadoEm || store.serverNow();
+        const tick = () => {
+          const left = Math.max(0, Math.ceil((startMs + durMs - store.serverNow()) / 1000));
+          cd.textContent = String(left);
+          if (left !== lastBeep && left > 0) { lastBeep = left; BingoCore.Sound.playTick(left === 1); }
+        };
+        if (cdTimer) clearInterval(cdTimer);
+        tick();
+        cdTimer = setInterval(tick, 120);
+      } else if (d.status === 'revelado') {
+        if (cdTimer) { clearInterval(cdTimer); cdTimer = null; }
+        cd.style.display = 'none';
+        const win = d.participantes[d.vencedorIndice];
+        msg.textContent = win
+          ? '🎉 Vencedor: ' + win.nome + ' com a pedra ' + BingoCore.getLetter(d.vencedorNumero) + '-' + BingoCore.padBall(d.vencedorNumero)
+          : 'Pedras reveladas!';
+      }
+
+      d.participantes.forEach((p, idx) => {
+        const div = document.createElement('div');
+        div.className = 'card' + (d.status === 'revelado' && idx === d.vencedorIndice ? ' winner' : '');
+        const nm = document.createElement('div');
+        nm.className = 'name';
+        nm.textContent = p.nome;
+        const st = document.createElement('div');
+        st.className = 'stone';
+        st.textContent = d.status === 'revelado' && p.numero
+          ? BingoCore.getLetter(p.numero) + '-' + BingoCore.padBall(p.numero)
+          : '??';
+        div.appendChild(nm);
+        div.appendChild(st);
+        cards.appendChild(div);
+      });
+    });
+  </script>
+</body>
+</html>

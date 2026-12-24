@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>BINGO 75 V7 — Painel de Controle</title>
+  <link rel="icon" type="image/svg+xml" href="./icon-V7.svg" />
+  <link rel="manifest" href="./manifest-V7.json" />
+  <style>
+    :root {
+      --bg: #090e1a;
+      --surface: #0f172a;
+      --card: #131c31;
+      --border: #24324c;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --blue: #2563eb;
+      --green: #059669;
+      --amber: #d97706;
+      --red: #dc2626;
+      --yellow: #facc15;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh;
+    }
+    header {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(15,23,42,.95); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    }
+    .brand { font-weight: 900; font-size: 1.05rem; margin-right: auto; display: flex; align-items: center; gap: 8px; }
+    .brand span.v { background: #0284c7; padding: 2px 8px; border-radius: 999px; font-size: .78rem; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
+      border-radius: 999px; background: #1e293b; font-size: .84rem; font-weight: 600;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #f59e0b; }
+    .dot.ok { background: #10b981; }
+    .hdr-btn, .hdr-link, select.hdr-select {
+      border: 1px solid var(--border); background: #1e293b; color: var(--text);
+      padding: 7px 10px; border-radius: 10px; font-size: .85rem; font-weight: 600;
+      cursor: pointer; text-decoration: none;
+    }
+    .hdr-btn:hover, .hdr-link:hover { background: #2b3a55; }
+
+    main {
+      max-width: 1380px; margin: 0 auto; padding: 14px;
+      display: grid; grid-template-columns: 420px 1fr; gap: 14px;
+    }
+    body[data-layout="celular"] main { grid-template-columns: 1fr; padding-bottom: 92px; }
+    body[data-layout="tablet"] main { grid-template-columns: 1fr; }
+    @media (orientation: landscape) {
+      body[data-layout="tablet"] main { grid-template-columns: 380px 1fr; }
+    }
+    @media (max-width: 960px) {
+      body[data-layout="pc"] main { grid-template-columns: 1fr; }
+    }
+    body[data-layout="tablet"] button, body[data-layout="celular"] button { min-height: 46px; }
+
+    .panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .mode-banner {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 12px; border-radius: 10px; background: #1e293b; font-weight: 800; font-size: .9rem;
+    }
+    .mode-banner.desempate { background: #78350f; color: #fde68a; }
+    .preview-box {
+      background: #0b1220; border: 2px solid var(--border); border-radius: 16px;
+      padding: 18px 12px; text-align: center;
+    }
+    .preview-box.pending { border-color: var(--yellow); box-shadow: 0 0 24px rgba(250,204,21,.22); }
+    .preview-status { color: var(--muted); font-size: .9rem; margin-bottom: 8px; }
+    .preview-ball {
+      width: 124px; height: 124px; margin: 0 auto 10px; border-radius: 50%;
+      background: #1e293b; display: flex; flex-direction: column; justify-content: center; align-items: center;
+      font-weight: 900; box-shadow: inset 0 6px 14px rgba(255,255,255,.22), 0 10px 24px rgba(0,0,0,.45);
+    }
+    .preview-ball .ltr { font-size: 1.5rem; line-height: 1; opacity: .95; }
+    .preview-ball .num { font-size: 3.1rem; line-height: 1; }
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    button.act {
+      border: none; border-radius: 12px; padding: 13px 14px; font-weight: 800;
+      font-size: .95rem; cursor: pointer; color: #fff; background: #334155;
+    }
+    button.act:disabled { opacity: .45; cursor: not-allowed; }
+    button.primary { background: var(--blue); }
+    button.send { background: var(--green); }
+    button.warn { background: var(--amber); }
+    button.danger { background: var(--red); }
+
+    .history-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .hist-item {
+      background: #0b1220; border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px; text-align: center;
+    }
+    .hist-item small { color: var(--muted); display: block; margin-bottom: 4px; }
+    .hist-item strong { font-size: 1.45rem; }
+
+    .manual-row { display: flex; gap: 8px; }
+    .manual-row input {
+      flex: 1; min-width: 0; padding: 11px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: #0b1220; color: var(--text);
+      font-size: 1rem; font-weight: 700;
+    }
+
+    .cache-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      background: #0b1220; border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 11px; font-size: .84rem; color: var(--muted);
+    }
+    .cache-bar span { margin-right: auto; }
+    .mini-btn {
+      border: 1px solid var(--border); background: #1e293b; color: var(--text);
+      padding: 6px 10px; border-radius: 8px; font-size: .8rem; font-weight: 700; cursor: pointer;
+    }
+
+    .right-col { display: flex; flex-direction: column; gap: 14px; }
+    .board-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+    }
+    .col-hdr {
+      text-align: center; font-weight: 900; padding: 8px 0; border-radius: 10px; font-size: 1.1rem;
+    }
+    .col-hdr.B { background: #1d4ed8; } .col-hdr.I { background: #b91c1c; }
+    .col-hdr.N { background: #047857; } .col-hdr.G { background: #b45309; }
+    .col-hdr.O { background: #6d28d9; }
+    .b-cell {
+      width: 100%; aspect-ratio: 1.35 / 1; border-radius: 10px; border: 1px solid #1e293b;
+      background: #0b1220; color: #94a3b8; font-weight: 800; font-size: 1rem; cursor: pointer;
+      display: grid; place-items: center;
+    }
+    .b-cell:hover { border-color: #475569; color: #fff; }
+    .b-cell.drawn { background: #1d4ed8; color: #fff; border-color: #60a5fa; }
+    .b-cell.current {
+      background: var(--yellow); color: #0f172a; border-color: #fef08a;
+      box-shadow: 0 0 14px rgba(250,204,21,.55);
+    }
+
+    .tie-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+    .count-ctrl { display: inline-flex; align-items: center; gap: 8px; }
+    .parts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+    .parts-grid input {
+      width: 100%; padding: 9px 10px; border-radius: 9px;
+      border: 1px solid var(--border); background: #0b1220; color: var(--text); font-size: .92rem;
+    }
+    .tie-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tie-status {
+      background: #0b1220; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; font-size: .9rem; color: #e2e8f0;
+    }
+    .hint { color: var(--muted); font-size: .84rem; line-height: 1.45; margin: 0; }
+
+    /* Barra fixa mobile / tablet retrato */
+    .mobile-bar {
+      display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
+      background: rgba(15,23,42,.96); border-top: 1px solid var(--border);
+      padding: 10px 12px; gap: 10px;
+    }
+    body[data-layout="celular"] .mobile-bar { display: flex; }
+    @media (orientation: portrait) {
+      body[data-layout="tablet"] .mobile-bar { display: flex; }
+      body[data-layout="tablet"] main { padding-bottom: 92px; }
+    }
+    .mobile-bar button { flex: 1; }
+
+    /* Modais */
+    .backdrop {
+      position: fixed; inset: 0; background: rgba(2,6,23,.76); z-index: 100;
+      display: none; place-items: center; padding: 16px;
+    }
+    .backdrop.open { display: grid; }
+    .modal {
+      width: min(440px, 100%); background: #0f172a; border: 1px solid #334155;
+      border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 14px;
+      box-shadow: 0 24px 60px rgba(0,0,0,.6);
+    }
+    .modal h3 { margin: 0; font-size: 1.2rem; }
+    .modal p { margin: 0; color: #cbd5e1; line-height: 1.5; font-size: .95rem; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+  </style>
+</head>
+<body data-layout="pc">
+  <header>
+    <div class="brand">BINGO 75 <span class="v">V7</span> Painel de Controle</div>
+    <div class="pill"><span class="dot" id="connDot"></span><span id="connText">Conectando...</span></div>
+    <div class="pill" id="countPill">0 / 75</div>
+    <select class="hdr-select" id="layoutSelect" title="Layout (tecla L)">
+      <option value="pc">Layout: PC</option>
+      <option value="tablet">Layout: Tablet</option>
+      <option value="celular">Layout: Celular</option>
+    </select>
+    <button class="hdr-btn" id="btnMute">🔊 Som</button>
+    <button class="hdr-btn" id="btnFull">⛶ Tela cheia</button>
+    <a class="hdr-link" href="./telao-V7.html" target="_blank" rel="noopener">📺 Abrir Telão</a>
+    <a class="hdr-link" href="./desempate-V7.html">🏆 Desempate</a>
+    <a class="hdr-link" href="./index-V7.html">⌂ Início</a>
+  </header>
+
+  <main>
+    <section class="panel">
+      <div class="mode-banner" id="modeBanner">
+        <span id="modeLabel">MODO: BINGO</span>
+        <span id="remainingLabel">Restantes: 75 bolas</span>
+      </div>
+
+      <div class="preview-box" id="previewBox">
+        <div class="preview-status" id="previewStatus">Pronto para sortear</div>
+        <div class="preview-ball" id="previewBall">
+          <div class="ltr" id="previewLtr">-</div>
+          <div class="num" id="previewNum">--</div>
+        </div>
+        <small style="color:var(--muted)" id="pendingHint">Nenhuma bola pendente de envio</small>
+      </div>
+
+      <div class="btn-grid">
+        <button class="act primary" id="btnDraw">🎲 Sortear Número</button>
+        <button class="act send" id="btnSend" disabled>📺 Enviar para o Telão</button>
+        <button class="act warn" id="btnUndo" disabled>↩ Desfazer Última</button>
+        <button class="act danger" id="btnReset">🔄 Reiniciar Partida</button>
+      </div>
+
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong>Histórico — 2 Últimas Bolas</strong>
+          <small style="color:var(--muted)">Total no telão: <strong id="histTotal">0</strong></small>
+        </div>
+        <div class="history-grid">
+          <div class="hist-item"><small>Última</small><strong id="histLast">Nenhuma</strong></div>
+          <div class="hist-item"><small>Penúltima</small><strong id="histPrev">Nenhuma</strong></div>
+        </div>
+      </div>
+
+      <div>
+        <strong style="display:block;margin-bottom:8px;">Envio Manual (1 a 75 — Globo Físico)</strong>
+        <div class="manual-row">
+          <input type="number" id="manualInput" min="1" max="75" placeholder="Digite 1 a 75" />
+          <button class="act" id="btnManual" style="padding:10px 14px;">Pré-visualizar</button>
+        </div>
+      </div>
+
+      <div class="cache-bar">
+        <span id="cacheStatus">Cache offline ativo • Fila: 0</span>
+        <button class="mini-btn" id="btnSync">Sincronizar</button>
+        <button class="mini-btn" id="btnClearQ">Limpar Fila</button>
+      </div>
+    </section>
+
+    <div class="right-col">
+      <section class="panel">
+        <strong style="font-size:1.05rem;">📋 Grade de Conferência (1–75)</strong>
+        <div class="board-grid" id="boardGrid"></div>
+        <p class="hint">
+          💡 Dica: clique em um número ainda não sorteado para preenchê-lo automaticamente no campo
+          Envio Manual. A bola em destaque amarelo é a atual no telão. Atalhos no teclado:
+          <strong>S</strong> = Sortear, <strong>Enter</strong> = Enviar para o Telão,
+          <strong>L</strong> = trocar layout.
+        </p>
+      </section>
+
+      <section class="panel">
+        <div class="tie-head">
+          <strong style="font-size:1.05rem;">🏆 Desempate (M.Ganhadores)</strong>
+          <a class="hdr-link" href="./desempate-V7.html">Abrir tela dedicada →</a>
+        </div>
+        <p class="hint">
+          M.Ganhadores — Pedra Maior: sorteia pedras únicas (1–75) e alterna o
+          <code>telao-V7.html</code> automaticamente, sem alterar as bolas já sorteadas no bingo principal.
+        </p>
+        <div class="tie-head">
+          <div class="count-ctrl">
+            <span>Participantes (2–12):</span>
+            <button class="mini-btn" id="btnPartMinus">−</button>
+            <strong id="partCount">2</strong>
+            <button class="mini-btn" id="btnPartPlus">+</button>
+          </div>
+        </div>
+        <div class="parts-grid" id="partsGrid"></div>
+        <div class="tie-actions">
+          <button class="act warn" id="btnTiePrep">⚙️ Preparar Desempate</button>
+          <button class="act primary" id="btnTieStart" disabled>⏱️ Iniciar Contagem (5s)</button>
+          <button class="act" id="btnTieExit">← Voltar ao Bingo</button>
+        </div>
+        <div class="tie-status" id="tieStatus">Status: aguardando preparação (2 a 12 participantes).</div>
+      </section>
+    </div>
+  </main>
+
+  <div class="mobile-bar">
+    <button class="act primary" id="btnDrawMob">🎲 Sortear</button>
+    <button class="act send" id="btnSendMob" disabled>📺 Enviar</button>
+  </div>
+
+  <!-- Modal: Trava Antifraude -->
+  <div class="backdrop" id="modalLock">
+    <div class="modal">
+      <h3>🔒 Trava Antifraude Ativa</h3>
+      <p id="lockText">Existe uma bola sorteada pendente de envio (--). Envie-a para o telão antes de sortear outro número ou trocar de modo.</p>
+      <div class="modal-actions">
+        <button class="act" data-close="modalLock">Entendi</button>
+        <button class="act send" id="btnLockSend">📺 Enviar Agora</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Reiniciar Partida -->
+  <div class="backdrop" id="modalReset">
+    <div class="modal">
+      <h3>⚠️ Reiniciar Partida?</h3>
+      <p>Isso vai apagar todas as bolas sorteadas, o histórico e o desempate tanto no Painel de Controle quanto no Telão. Essa ação não pode ser desfeita.</p>
+      <div class="modal-actions">
+        <button class="act" data-close="modalReset">Cancelar</button>
+        <button class="act danger" id="btnConfirmReset">Sim, Reiniciar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Desfazer -->
+  <div class="backdrop" id="modalUndo">
+    <div class="modal">
+      <h3>↩️ Desfazer Última Bola?</h3>
+      <p id="undoText">Deseja remover a última bola enviada ao telão (--)?</p>
+      <div class="modal-actions">
+        <button class="act" data-close="modalUndo">Cancelar</button>
+        <button class="act warn" id="btnConfirmUndo">Remover do Telão</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Voltar ao Bingo -->
+  <div class="backdrop" id="modalExitTie">
+    <div class="modal">
+      <h3>← Voltar ao Bingo?</h3>
+      <p>O telão vai sair do desempate e voltar para a tela normal do bingo. O desempate em andamento será cancelado. Nenhuma bola sorteada é perdida.</p>
+      <div class="modal-actions">
+        <button class="act" data-close="modalExitTie">Ficar no desempate</button>
+        <button class="act primary" id="btnConfirmExitTie">Voltar ao Bingo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Abrir Desempate no Telão -->
+  <div class="backdrop" id="modalEnterTie">
+    <div class="modal">
+      <h3>🏆 Abrir desempate no telão?</h3>
+      <p>O telão vai trocar para a tela de desempate (M.Ganhadores). Você poderá voltar ao bingo normal a qualquer momento pelo botão Voltar ao Bingo.</p>
+      <div class="modal-actions">
+        <button class="act" data-close="modalEnterTie">Cancelar</button>
+        <button class="act warn" id="btnConfirmEnterTie">Abrir no telão</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="./config-V7.js"></script>
+  <script>
+    BingoCore.registerSW();
+    const store = new BingoCore.BingoStore();
+    const LAYOUTS = ['pc', 'tablet', 'celular'];
+    const layoutSelect = document.getElementById('layoutSelect');
+
+    function applyLayout(l) {
+      document.body.dataset.layout = l;
+      layoutSelect.value = l;
+      BingoCore.saveLayout('controle', l);
+    }
+    applyLayout(BingoCore.detectLayout('controle').layout);
+    layoutSelect.addEventListener('change', () => applyLayout(layoutSelect.value));
+
+    // Estado local do apresentador (bola pré-visualizada ainda não enviada)
+    const PENDING_KEY = 'bingo75_v7_pending_ball';
+    let pendingBall = null;
+    try {
+      const p = Number(localStorage.getItem(PENDING_KEY));
+      if (Number.isInteger(p) && p >= 1 && p <= 75) pendingBall = p;
+    } catch (_) {}
+
+    function setPending(num) {
+      pendingBall = num;
+      try {
+        if (num) localStorage.setItem(PENDING_KEY, String(num));
+        else localStorage.removeItem(PENDING_KEY);
+      } catch (_) {}
+      renderUI();
+    }
+
+    let currentState = store.state;
+    let participantNames = ['Participante 1', 'Participante 2'];
+    let revealTimer = null;
+    let activeRevealRound = null;
+
+    function cancelLocalRevealTimer() {
+      if (revealTimer) {
+        clearTimeout(revealTimer);
+        revealTimer = null;
+      }
+      activeRevealRound = null;
+    }
+
+    // Construção da grade B-I-N-G-O
+    const boardGrid = document.getElementById('boardGrid');
+    const cells = {};
+    ['B', 'I', 'N', 'G', 'O'].forEach((ltr) => {
+      const h = document.createElement('div');
+      h.className = 'col-hdr ' + ltr;
+      h.textContent = ltr;
+      boardGrid.appendChild(h);
+    });
+    for (let row = 0; row < 15; row++) {
+      for (let col = 0; col < 5; col++) {
+        const num = col * 15 + row + 1;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'b-cell';
+        btn.textContent = BingoCore.padBall(num);
+        btn.addEventListener('click', () => {
+          if (!currentState.sorteadas.includes(num)) {
+            document.getElementById('manualInput').value = num;
+            document.getElementById('manualInput').focus();
+          }
+        });
+        boardGrid.appendChild(btn);
+        cells[num] = btn;
+      }
+    }
+
+    function renderParticipants() {
+      const grid = document.getElementById('partsGrid');
+      document.getElementById('partCount').textContent = participantNames.length;
+      grid.innerHTML = '';
+      participantNames.forEach((name, idx) => {
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.maxLength = 28;
+        inp.value = name;
+        inp.placeholder = 'Participante ' + (idx + 1);
+        inp.addEventListener('input', () => { participantNames[idx] = inp.value; });
+        grid.appendChild(inp);
+      });
+    }
+    renderParticipants();
+
+    function formatBall(n) {
+      return n ? BingoCore.getLetter(n) + '-' + BingoCore.padBall(n) : '--';
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    document.querySelectorAll('[data-close]').forEach((btn) => {
+      btn.addEventListener('click', () => closeModal(btn.dataset.close));
+    });
+    document.querySelectorAll('.backdrop').forEach((bd) => {
+      bd.addEventListener('click', (e) => {
+        if (e.target === bd) bd.classList.remove('open');
+      });
+    });
+
+    function showLockModal() {
+      document.getElementById('lockText').textContent =
+        'Existe uma bola sorteada pendente de envio (' + formatBall(pendingBall) +
+        '). Envie-a para o telão antes de sortear outro número ou trocar de modo.';
+      openModal('modalLock');
+    }
+
+    function renderUI() {
+      const s = currentState;
+      const count = s.sorteadas.length;
+      document.getElementById('countPill').textContent = count + ' / 75';
+      document.getElementById('histTotal').textContent = count;
+      document.getElementById('remainingLabel').textContent = 'Restantes: ' + (75 - count) + ' bolas';
+
+      const mb = document.getElementById('modeBanner');
+      mb.classList.toggle('desempate', s.modo === 'desempate');
+      document.getElementById('modeLabel').textContent =
+        s.modo === 'desempate' ? 'MODO: DESEMPATE' : 'MODO: BINGO';
+
+      // Limpa pendingBall se já estiver sorteada
+      if (pendingBall && s.sorteadas.includes(pendingBall)) {
+        pendingBall = null;
+        try { localStorage.removeItem(PENDING_KEY); } catch (_) {}
+      }
+
+      const shownBall = pendingBall || s.bolaAtual || null;
+      const ltr = shownBall ? BingoCore.getLetter(shownBall) : '-';
+      const colors = BingoCore.getLetterColor(ltr);
+      const ballEl = document.getElementById('previewBall');
+      ballEl.style.background = shownBall
+        ? 'radial-gradient(circle at 35% 30%, ' + colors.light + ', ' + colors.main + ')'
+        : '#1e293b';
+      document.getElementById('previewLtr').textContent = ltr;
+      document.getElementById('previewNum').textContent = shownBall ? BingoCore.padBall(shownBall) : '--';
+      document.getElementById('previewBox').classList.toggle('pending', !!pendingBall);
+      document.getElementById('previewStatus').textContent = pendingBall
+        ? 'Bola pendente — clique em Enviar para o Telão'
+        : (count >= 75 ? 'Todas as 75 bolas sorteadas!' : 'Pronto para sortear');
+      document.getElementById('pendingHint').textContent = pendingBall
+        ? 'Trava antifraude ativa para ' + formatBall(pendingBall)
+        : (s.bolaAtual ? 'Última exibida no telão: ' + formatBall(s.bolaAtual) : 'Aguardando primeiro sorteio');
+
+      const sendDisabled = !pendingBall;
+      document.getElementById('btnSend').disabled = sendDisabled;
+      document.getElementById('btnSendMob').disabled = sendDisabled;
+      document.getElementById('btnUndo').disabled = count === 0;
+
+      // Histórico (2 últimas)
+      document.getElementById('histLast').textContent = count >= 1 ? formatBall(s.sorteadas[count - 1]) : 'Nenhuma';
+      document.getElementById('histPrev').textContent = count >= 2 ? formatBall(s.sorteadas[count - 2]) : 'Nenhuma';
+
+      // Grade 1-75
+      for (let n = 1; n <= 75; n++) {
+        const el = cells[n];
+        el.classList.toggle('drawn', s.sorteadas.includes(n));
+        el.classList.toggle('current', s.bolaAtual === n);
+      }
+
+      // Desempate status
+      const d = s.desempate || { status: 'idle', participantes: [] };
+      const tieStartBtn = document.getElementById('btnTieStart');
+      const tieExitBtn = document.getElementById('btnTieExit');
+      tieStartBtn.disabled = !(s.modo === 'desempate' && d.status === 'preparado');
+      tieExitBtn.disabled = false; // saída sempre liberada!
+
+      const stEl = document.getElementById('tieStatus');
+      if (s.modo !== 'desempate' || d.status === 'idle') {
+        stEl.textContent = 'Status: aguardando preparação (2 a 12 participantes).';
+      } else if (d.status === 'preparado') {
+        stEl.textContent = 'Status: preparado com ' + d.participantes.length + ' participantes. Pronto para iniciar contagem de 5s.';
+      } else if (d.status === 'contagem') {
+        stEl.textContent = 'Status: contagem regressiva em andamento no telão...';
+      } else if (d.status === 'revelado') {
+        const win = d.participantes[d.vencedorIndice];
+        stEl.textContent = 'Status: revelado! Vencedor: ' + (win ? win.nome : '--') +
+          ' (Pedra ' + formatBall(d.vencedorNumero) + ').';
+      }
+    }
+
+    function drawRandom() {
+      BingoCore.Sound.unlock();
+      if (pendingBall) { showLockModal(); return; }
+      const available = [];
+      for (let i = 1; i <= 75; i++) {
+        if (!currentState.sorteadas.includes(i)) available.push(i);
+      }
+      if (available.length === 0) return;
+      const pick = available[Math.floor(Math.random() * available.length)];
+      setPending(pick);
+      BingoCore.Sound.playTick(false);
+    }
+
+    async function sendPending() {
+      BingoCore.Sound.unlock();
+      if (!pendingBall) return;
+      const ball = pendingBall;
+      cancelLocalRevealTimer(); // enviar bola encerra qualquer timer de desempate
+      setPending(null);
+      await store.enqueueAndApply({ type: 'ENVIAR_BOLA', numero: ball, origem: 'sortear' });
+      BingoCore.Sound.playRoulette();
+    }
+
+    function previewManual() {
+      if (pendingBall) { showLockModal(); return; }
+      const val = Math.floor(Number(document.getElementById('manualInput').value));
+      if (!val || val < 1 || val > 75 || currentState.sorteadas.includes(val)) {
+        document.getElementById('manualInput').focus();
+        return;
+      }
+      setPending(val);
+      document.getElementById('manualInput').value = '';
+    }
+
+    document.getElementById('btnDraw').addEventListener('click', drawRandom);
+    document.getElementById('btnDrawMob').addEventListener('click', drawRandom);
+    document.getElementById('btnSend').addEventListener('click', sendPending);
+    document.getElementById('btnSendMob').addEventListener('click', sendPending);
+    document.getElementById('btnLockSend').addEventListener('click', () => { closeModal('modalLock'); sendPending(); });
+    document.getElementById('btnManual').addEventListener('click', previewManual);
+
+    document.getElementById('btnUndo').addEventListener('click', () => {
+      const last = currentState.sorteadas[currentState.sorteadas.length - 1];
+      document.getElementById('undoText').textContent =
+        'Deseja remover a última bola enviada ao telão (' + formatBall(last) + ')?';
+      openModal('modalUndo');
+    });
+    document.getElementById('btnConfirmUndo').addEventListener('click', async () => {
+      closeModal('modalUndo');
+      await store.enqueueAndApply({ type: 'DESFAZER_ULTIMA' });
+    });
+
+    document.getElementById('btnReset').addEventListener('click', () => openModal('modalReset'));
+    document.getElementById('btnConfirmReset').addEventListener('click', async () => {
+      closeModal('modalReset');
+      cancelLocalRevealTimer();
+      setPending(null);
+      await store.enqueueAndApply({ type: 'REINICIAR', resetToken: (currentState.resetToken || 0) + 1 });
+    });
+
+    document.getElementById('btnSync').addEventListener('click', () => store.flushQueue());
+    document.getElementById('btnClearQ').addEventListener('click', () => store.clearQueue());
+
+    // Desempate
+    document.getElementById('btnPartMinus').addEventListener('click', () => {
+      if (participantNames.length > 2) {
+        participantNames.pop();
+        renderParticipants();
+      }
+    });
+    document.getElementById('btnPartPlus').addEventListener('click', () => {
+      if (participantNames.length < 12) {
+        participantNames.push('Participante ' + (participantNames.length + 1));
+        renderParticipants();
+      }
+    });
+
+    document.getElementById('btnTiePrep').addEventListener('click', () => {
+      if (pendingBall) { showLockModal(); return; }
+      openModal('modalEnterTie');
+    });
+
+    document.getElementById('btnConfirmEnterTie').addEventListener('click', async () => {
+      closeModal('modalEnterTie');
+      cancelLocalRevealTimer();
+      const nums = BingoCore.uniqueNumbers(participantNames.length);
+      let winIdx = 0;
+      let winNum = -1;
+      const parts = participantNames.map((n, idx) => {
+        const val = nums[idx];
+        if (val > winNum) { winNum = val; winIdx = idx; }
+        return { nome: BingoCore.sanitizeName(n, 'Jogador ' + (idx + 1)), numero: val };
+      });
+      const rodadaId = ((currentState.desempate && currentState.desempate.rodadaId) || 0) + 1;
+      await store.enqueueAndApply({
+        type: 'DESEMPATE_PREPARAR',
+        participantes: parts,
+        vencedorIndice: winIdx,
+        vencedorNumero: winNum,
+        duracaoSegundos: 5,
+        rodadaId
+      });
+    });
+
+    document.getElementById('btnTieStart').addEventListener('click', async () => {
+      if (currentState.modo !== 'desempate' || currentState.desempate.status !== 'preparado') return;
+      const rodadaId = currentState.desempate.rodadaId;
+      const dur = 5;
+      cancelLocalRevealTimer();
+      activeRevealRound = rodadaId;
+      await store.enqueueAndApply({ type: 'DESEMPATE_INICIAR', duracaoSegundos: dur, rodadaId });
+      revealTimer = setTimeout(() => {
+        if (
+          activeRevealRound === rodadaId &&
+          currentState.modo === 'desempate' &&
+          currentState.desempate.status === 'contagem' &&
+          currentState.desempate.rodadaId === rodadaId
+        ) {
+          store.enqueueAndApply({ type: 'DESEMPATE_REVELAR', rodadaId });
+        }
+        revealTimer = null;
+      }, dur * 1000 + 80);
+    });
+
+    document.getElementById('btnTieExit').addEventListener('click', () => {
+      openModal('modalExitTie');
+    });
+    document.getElementById('btnConfirmExitTie').addEventListener('click', async () => {
+      closeModal('modalExitTie');
+      cancelLocalRevealTimer(); // impede o telão de ser puxado de volta após 5s!
+      await store.enqueueAndApply({ type: 'VOLTAR_BINGO' });
+      // Nota: pendingBall é mantido intacto caso exista!
+    });
+
+    // Som & Tela cheia
+    const btnMute = document.getElementById('btnMute');
+    function updateMuteBtn() { btnMute.textContent = BingoCore.Sound.isMuted() ? '🔇 Mudo' : '🔊 Som'; }
+    updateMuteBtn();
+    btnMute.addEventListener('click', () => {
+      BingoCore.Sound.unlock();
+      BingoCore.Sound.setMuted(!BingoCore.Sound.isMuted());
+      updateMuteBtn();
+    });
+    document.getElementById('btnFull').addEventListener('click', () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    });
+
+    // Atalhos: S = Sortear, Enter = Enviar, L = Layout, Esc = fechar modais
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.backdrop.open').forEach((b) => b.classList.remove('open'));
+        return;
+      }
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (document.querySelector('.backdrop.open')) return;
+
+      if (e.key === 's' || e.key === 'S') {
+        e.preventDefault(); drawRandom();
+      } else if (e.key === 'Enter') {
+        if (pendingBall) { e.preventDefault(); sendPending(); }
+      } else if (e.key === 'l' || e.key === 'L') {
+        e.preventDefault();
+        const next = LAYOUTS[(LAYOUTS.indexOf(document.body.dataset.layout) + 1) % LAYOUTS.length];
+        applyLayout(next);
+      }
+    });
+
+    store.onStatus((st) => {
+      document.getElementById('connDot').classList.toggle('ok', st.connected);
+      document.getElementById('connText').textContent = st.label;
+      document.getElementById('cacheStatus').textContent = 'Cache offline ativo • Fila: ' + st.queueLength;
+    });
+
+    store.onState((s) => {
+      currentState = s;
+      // Se outro dispositivo saiu do desempate, cancela timer local imediatamente
+      if (s.modo !== 'desempate' || s.desempate.status !== 'contagem' || s.desempate.rodadaId !== activeRevealRound) {
+        if (activeRevealRound !== null && (s.modo !== 'desempate' || s.desempate.rodadaId !== activeRevealRound)) {
+          cancelLocalRevealTimer();
+        }
+      }
+      renderUI();
+    });
+  </script>
+</body>
+</html>
